@@ -15,5 +15,5 @@ export const config = {
   schemaFile: path.join(rootDir, 'src', 'db', 'schema.sql'),
   sampleDataFile: process.env.SAMPLE_DATA_FILE
     ? fromRoot(process.env.SAMPLE_DATA_FILE)
-    : path.join(rootDir, 'data', 'sample-tasks.csv'),
+   : path.join(rootDir, 'data', 'checkpoint2-tasks.csv'),
 };
