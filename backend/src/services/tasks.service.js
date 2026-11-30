@@ -94,3 +94,9 @@ export function appendTasks(tasks) {
   run(tasks);
   return tasks.length;
 }
+export function getTaskById(taskId) {
+  return db.prepare(
+    'SELECT * FROM tasks WHERE task_id = ?'
+  ).get(taskId);
+}
+
