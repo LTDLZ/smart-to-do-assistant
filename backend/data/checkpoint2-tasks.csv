@@ -1,0 +1,31 @@
+task_id,title,description,due_date,duration,importance,status
+1,Analyze narrative techniques in Satyajit Ray and Raj Kapoor films,,2027-01-09,,3,Pending
+2,Report on aspirin synthesis experiment,,2026-12-05,,5,Pending
+3,Prepare IIT JEE coordinate geometry and calculus,,2026-12-29,,5,Pending
+4,Predict monsoon rainfall with machine learning,,2026-12-22,,5,Pending
+5,Present privacy-preserving AI under GDPR,,2026-12-19,,5,Pending
+6,Learn German for engineering exchange,,2026-12-19,,3,Pending
+7,Build Arduino robot using sensors,,2026-12-07,,5,Pending
+8,Study Korean language and K-pop influence,,2026-12-22,,1,Pending
+9,Compare Germany's Energiewende and French nuclear strategy (12+ pages),,2026-12-22,,5,Pending
+10,Investigate digital payments in Indian banking,,2027-01-10,,3,Pending
+11,Research rural Rajasthan microfinance,,2026-12-10,,5,Pending
+12,Prepare Bharatanatyam festival performance,,2026-12-25,,3,Pending
+13,Study Indian constitutional rights and directive principles,,2026-12-30,,5,Pending
+14,Analyze IPL player performance using machine learning,,2026-12-22,,3,Pending
+15,Investigate Ganga river pollution,,2026-12-20,,5,Pending
+16,Develop smart-grid implementation project,,2026-12-07,,5,Pending
+17,Research Belgian chocolate and Indian cocoa potential,,2027-01-19,,1,Pending
+18,Investigate rice genome sequencing,,2027-01-04,,5,Pending
+19,Optimize traffic using machine learning,,2026-11-29,,5,Pending
+20,Prepare Sanskrit grammar and translation exam,,2026-12-26,,3,Pending
+21,Present engineering behind Taj Mahal architecture,,2026-12-07,,3,Pending
+22,Present spice trade's historical economic impact,,2026-12-05,,3,Pending
+23,Study Indian textiles and traditional weaving,,2027-01-06,,3,Pending
+24,Research climate impacts on Indian coasts,,2026-12-25,,5,Pending
+25,Study Kaizen in Indian manufacturing,,2027-01-23,,3,Pending
+26,Compare Romanian and Indian folk music,,2026-12-16,,1,Pending
+27,Mine social media sentiment,,2027-01-08,,5,Pending
+28,Develop blockchain supply chain project,,2026-12-14,,5,Pending
+29,Design sustainable urban planning project,,2026-12-11,,5,Pending
+30,Protect financial data through cybersecurity project,,2026-12-31,,5,Pending
