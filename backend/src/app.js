@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import swaggerUi from 'swagger-ui-express';
 import routes from './routes/index.js';
+import { config } from './config.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const frontendDir = path.resolve(__dirname, '../../frontend');
@@ -39,7 +40,7 @@ export function createApp() {
   // Central error handler (keeps JSON responses consistent).
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
-    if (process.env.NODE_ENV !== 'test') console.error(err);
+    if (!config.isTest) console.error(err);
     // SQLite CHECK/NOT NULL violations are bad input, not server faults.
     const isConstraint = typeof err.code === 'string' && err.code.startsWith('SQLITE_CONSTRAINT');
     res.status(err.status || (isConstraint ? 400 : 500)).json({

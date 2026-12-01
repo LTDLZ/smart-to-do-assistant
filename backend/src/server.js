@@ -4,23 +4,31 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import db from '../database/db.js';
 
-/** Apply the shared schema and resolve once the table exists. */
-function ensureSchema() {
+function exec(sql) {
   return new Promise((resolve, reject) => {
-    const schema = fs.readFileSync(config.schemaFile, 'utf8');
-    db.exec(schema, (err) => (err ? reject(err) : resolve()));
+    db.exec(sql, (error) => (error ? reject(error) : resolve()));
   });
 }
 
-await ensureSchema();
+// Connection settings first, then the shared schema.
+await exec(`PRAGMA busy_timeout = ${config.db.busyTimeoutMs}`);
+await exec('PRAGMA journal_mode = WAL');
+await exec(fs.readFileSync(config.schemaFile, 'utf8'));
 
-const app = createApp();
-
-app.listen(config.port, () => {
+const server = createApp().listen(config.port, () => {
   console.log(`Smart To-Do Assistant API listening on http://localhost:${config.port}`);
 });
 
-process.on('SIGINT', () => {
-  console.log('\nShutting down.');
-  process.exit(0);
-});
+function shutdown(signal) {
+  console.log(`\n${signal} received, shutting down.`);
+
+  server.close(() => {
+    db.close(() => process.exit(0));
+  });
+
+  // Don't hang forever if a connection refuses to close.
+  setTimeout(() => process.exit(1), 5000).unref();
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
