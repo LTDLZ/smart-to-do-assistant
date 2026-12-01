@@ -195,6 +195,16 @@ CREATE TABLE IF NOT EXISTS tasks (
 The file is `backend/database/tasks.db`. To reset it, stop the server and delete
 `backend/database/tasks.db*`, then start again.
 
+## API docs
+
+The app serves its own OpenAPI 3.1 spec and a Swagger UI:
+
+- `http://localhost:3000/api/docs` — interactive docs, with a "Try it out" button
+- `http://localhost:3000/api/openapi.json` — the raw spec
+
+The spec lives in `backend/openapi.json`. `tests/docs.test.js` fails if a route is
+missing from it, so the two stay in sync.
+
 ## Tests
 
 ```bash

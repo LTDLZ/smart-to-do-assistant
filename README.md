@@ -48,6 +48,7 @@ Notes:
 
 - **Urgency** is calculated from the due date on every request (1 = not urgent, 5 = overdue or due today), so the list comes back in priority order without storing a score.
 - Tasks can be listed all at once, or filtered by status via `/api/tasks/pending`, `/api/tasks/in-progress` and `/api/tasks/completed`.
+- Interactive API docs: open `http://localhost:3000/api/docs`. The raw OpenAPI 3.1 spec is at `http://localhost:3000/api/openapi.json`.
 - Errors return JSON in the form `{ "error": "..." }`.
 
 ```bash

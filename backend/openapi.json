@@ -1,0 +1,336 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Smart To-Do Assistant API",
+    "version": "0.1.0",
+    "description": "REST API for managing tasks. Urgency is computed from the due date on every request rather than stored in the database."
+  },
+  "servers": [
+    { "url": "http://localhost:3000", "description": "Local development" }
+  ],
+  "tags": [
+    { "name": "Health", "description": "Service status" },
+    { "name": "Tasks", "description": "Create, read, update and delete tasks" },
+    { "name": "AI", "description": "AI-generated task breakdowns" },
+    { "name": "Admin", "description": "Maintenance endpoints" }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["Health"],
+        "summary": "Health check",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Service is up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "status": { "type": "string", "examples": ["ok"] } },
+                  "required": ["status"]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "List all tasks",
+        "description": "Every task, most urgent first. Urgency is computed from the due date.",
+        "operationId": "listTasks",
+        "responses": {
+          "200": {
+            "description": "An array of tasks",
+            "content": {
+              "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } } }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Tasks"],
+        "summary": "Create a task",
+        "operationId": "createTask",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskInput" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "The created task",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" }
+        }
+      }
+    },
+    "/api/tasks/pending": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "List pending tasks",
+        "operationId": "listPendingTasks",
+        "responses": {
+          "200": {
+            "description": "Pending tasks",
+            "content": {
+              "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } } }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/in-progress": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "List in-progress tasks",
+        "operationId": "listInProgressTasks",
+        "responses": {
+          "200": {
+            "description": "In-progress tasks",
+            "content": {
+              "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } } }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/completed": {
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "List completed tasks",
+        "operationId": "listCompletedTasks",
+        "responses": {
+          "200": {
+            "description": "Completed tasks",
+            "content": {
+              "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Task" } } }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{taskID}": {
+      "parameters": [
+        {
+          "name": "taskID",
+          "in": "path",
+          "required": true,
+          "description": "Task id",
+          "schema": { "type": "integer", "minimum": 1, "examples": [1] }
+        }
+      ],
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "Get one task",
+        "operationId": "getTask",
+        "responses": {
+          "200": {
+            "description": "The task",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Tasks"],
+        "summary": "Replace a task",
+        "description": "Replaces the whole task. Fields left out fall back to their defaults.",
+        "operationId": "replaceTask",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskInput" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated task",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Tasks"],
+        "summary": "Update selected fields",
+        "operationId": "updateTask",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TaskPatch" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated task",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Task" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Tasks"],
+        "summary": "Delete a task",
+        "operationId": "deleteTask",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/tasks/{taskID}/breakdown": {
+      "parameters": [
+        {
+          "name": "taskID",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "integer", "minimum": 1, "examples": [1] }
+        }
+      ],
+      "post": {
+        "tags": ["AI"],
+        "summary": "Break a task into steps",
+        "description": "Asks OpenAI for 3-5 actionable steps for the task. Requires OPENAI_API_KEY on the server.",
+        "operationId": "breakdownTask",
+        "responses": {
+          "200": {
+            "description": "Suggested steps",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Breakdown" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": {
+            "description": "AI provider error, for example a missing OPENAI_API_KEY",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/api/load-sample-data": {
+      "get": {
+        "tags": ["Admin"],
+        "summary": "Load the sample dataset",
+        "description": "Reads the checkpoint2 CSV and loads it. Intended for local seeding.",
+        "operationId": "loadSampleData",
+        "parameters": [
+          {
+            "name": "mode",
+            "in": "query",
+            "required": false,
+            "description": "replace clears the table first; append adds rows with new ids",
+            "schema": { "type": "string", "enum": ["replace", "append"], "default": "replace" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Import summary",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoadResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "500": {
+            "description": "Sample file missing or a CSV row failed validation",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid input",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "NotFound": {
+        "description": "Task not found",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "schemas": {
+      "Status": {
+        "type": "string",
+        "enum": ["Pending", "In Progress", "Completed"],
+        "default": "Pending"
+      },
+      "Task": {
+        "type": "object",
+        "properties": {
+          "task_id": { "type": "integer", "examples": [1] },
+          "title": { "type": "string", "examples": ["Submit ITEC 4020 project proposal"] },
+          "description": { "type": ["string", "null"], "examples": ["Upload the proposal to the shared drive"] },
+          "due_date": { "type": ["string", "null"], "format": "date", "examples": ["2026-12-10"] },
+          "duration": { "type": ["integer", "null"], "description": "Estimated minutes", "examples": [90] },
+          "importance": { "type": "integer", "minimum": 1, "maximum": 5, "default": 3, "examples": [4] },
+          "status": { "$ref": "#/components/schemas/Status" },
+          "urgency": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "readOnly": true,
+            "description": "Computed from due_date on each request: 5 = overdue or due today, 1 = 11+ days out or no due date"
+          }
+        },
+        "required": ["task_id", "title", "importance", "status", "urgency"]
+      },
+      "TaskInput": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "examples": ["Write the report"] },
+          "description": { "type": ["string", "null"] },
+          "due_date": { "type": ["string", "null"], "format": "date" },
+          "duration": { "type": ["integer", "null"] },
+          "importance": { "type": "integer", "minimum": 1, "maximum": 5, "default": 3 },
+          "status": { "$ref": "#/components/schemas/Status" }
+        },
+        "required": ["title"]
+      },
+      "TaskPatch": {
+        "type": "object",
+        "description": "Any subset of the task fields. At least one field is required.",
+        "minProperties": 1,
+        "properties": {
+          "title": { "type": "string" },
+          "description": { "type": ["string", "null"] },
+          "due_date": { "type": ["string", "null"], "format": "date" },
+          "duration": { "type": ["integer", "null"] },
+          "importance": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "status": { "$ref": "#/components/schemas/Status" }
+        }
+      },
+      "Breakdown": {
+        "type": "object",
+        "properties": {
+          "task_id": { "type": "integer", "examples": [1] },
+          "steps": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 5,
+            "items": { "type": "string" },
+            "examples": [["Draft the outline", "Fill in the budget", "Send for review"]]
+          }
+        },
+        "required": ["task_id", "steps"]
+      },
+      "LoadResult": {
+        "type": "object",
+        "properties": {
+          "message": { "type": "string" },
+          "mode": { "type": "string", "enum": ["replace", "append"] },
+          "source": { "type": "string", "description": "Absolute path of the CSV that was read" },
+          "inserted": { "type": "integer" },
+          "totalTasks": { "type": "integer" }
+        },
+        "required": ["message", "mode", "source", "inserted", "totalTasks"]
+      },
+      "Error": {
+        "type": "object",
+        "properties": { "error": { "type": "string" } },
+        "required": ["error"]
+      }
+    }
+  }
+}
