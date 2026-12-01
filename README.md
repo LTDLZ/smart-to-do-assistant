@@ -32,7 +32,10 @@ The backend is a Node.js and Express API backed by SQLite, served on
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/api/health` | Health check |
-| GET | `/api/tasks` | List tasks, most urgent first. Defaults to `Pending` |
+| GET | `/api/tasks` | List all tasks, most urgent first |
+| GET | `/api/tasks/pending` | Pending tasks only |
+| GET | `/api/tasks/in-progress` | In-progress tasks only |
+| GET | `/api/tasks/completed` | Completed tasks only |
 | POST | `/api/tasks` | Create a task |
 | GET | `/api/tasks/:id` | Get one task |
 | PUT | `/api/tasks/:id` | Replace a task |
@@ -44,12 +47,12 @@ The backend is a Node.js and Express API backed by SQLite, served on
 Notes:
 
 - **Urgency** is calculated from the due date on every request (1 = not urgent, 5 = overdue or due today), so the list comes back in priority order without storing a score.
-- The task list accepts a `status` filter: `Pending` (default), `In Progress`, `Completed`, or `all`.
+- Tasks can be listed all at once, or filtered by status via `/api/tasks/pending`, `/api/tasks/in-progress` and `/api/tasks/completed`.
 - Errors return JSON in the form `{ "error": "..." }`.
 
 ```bash
 curl.exe "http://localhost:3000/api/tasks"
-curl.exe "http://localhost:3000/api/tasks?status=Completed"
+curl.exe "http://localhost:3000/api/tasks/completed"
 curl.exe -X POST "http://localhost:3000/api/tasks" -H "Content-Type: application/json" -d "{\"title\":\"Write the report\",\"due_date\":\"2026-12-10\",\"importance\":4}"
 ```
 

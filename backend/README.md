@@ -62,6 +62,9 @@ smart-to-do-assistant/
 | --- | --- | --- |
 | GET | `/api/health` | health check |
 | GET | `/api/tasks` | all tasks, most urgent first |
+| GET | `/api/tasks/pending` | pending tasks only |
+| GET | `/api/tasks/in-progress` | in-progress tasks only |
+| GET | `/api/tasks/completed` | completed tasks only |
 | POST | `/api/tasks` | create a task |
 | GET | `/api/tasks/:id` | one task |
 | PUT | `/api/tasks/:id` | replace a task |
@@ -78,8 +81,8 @@ smart-to-do-assistant/
 
 ### GET /api/tasks
 
-Tasks for one status, most urgent first. Defaults to `Pending`. Use
-`?status=In Progress`, `?status=Completed` or `?status=all` for the others.
+All tasks, most urgent first. For a single status use `/api/tasks/pending`,
+`/api/tasks/in-progress` or `/api/tasks/completed`.
 
 `urgency` is computed from `due_date` on every request: 5 means overdue or due
 today, 1 means 11+ days out or no due date. Ties break by due date, then
@@ -87,8 +90,7 @@ importance.
 
 ```bash
 curl.exe "http://localhost:3000/api/tasks"
-curl.exe "http://localhost:3000/api/tasks?status=Completed"
-curl.exe "http://localhost:3000/api/tasks?status=all"
+curl.exe "http://localhost:3000/api/tasks/completed"
 ```
 
 ```json

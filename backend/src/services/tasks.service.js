@@ -7,22 +7,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const VALID_STATUSES = ['Pending', 'In Progress', 'Completed'];
 const PATCHABLE_FIELDS = ['title', 'description', 'due_date', 'duration', 'importance', 'status'];
 
-/** Accepted `?status=` values, keyed lowercase. `all` means no filter. */
-const STATUS_FILTERS = Object.fromEntries(
-  VALID_STATUSES.map((status) => [status.toLowerCase(), status]),
-);
-STATUS_FILTERS.all = 'all';
-
-function normalizeStatusFilter(value) {
-  if (value === undefined || value === null || value === '') return 'Pending';
-
-  const filter = STATUS_FILTERS[String(value).trim().toLowerCase()];
-  if (!filter) {
-    throw httpError(400, '"status" must be Pending, In Progress, Completed or all');
-  }
-  return filter;
-}
-
 const INSERT_SQL = `
   INSERT INTO tasks (task_id, title, description, due_date, duration, importance, status)
   VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -148,17 +132,16 @@ function normalizeTask(input) {
 }
 
 /**
- * Tasks for one status (default `Pending`), most urgent first. Pass
- * `status: 'all'` for every task. Urgency is computed from `due_date` on each
- * request, so it changes as tasks come due.
+ * Tasks for one status, most urgent first. `status` defaults to `'all'`, which
+ * returns every task. Urgency is computed from `due_date` on each request, so it
+ * changes as tasks come due.
  */
-export async function listTasks({ status } = {}) {
-  const filter = normalizeStatusFilter(status);
+export async function listTasks({ status = 'all' } = {}) {
   const today = startOfToday();
   const rows = await taskRepository.getAllTasks();
 
   return rows
-    .filter((row) => filter === 'all' || row.status === filter)
+    .filter((row) => status === 'all' || row.status === status)
     .map((row) => ({ ...row, urgency: urgencyFor(row.due_date, today) }))
     .sort(compareTasks);
 }

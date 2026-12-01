@@ -19,7 +19,7 @@ test('GET /api/load-sample-data?mode=append adds rows', async () => {
   assert.equal(res.body.mode, 'append');
   assert.equal(res.body.totalTasks, 60);
 
-  const tasks = await api(srv.base, '/api/tasks?status=all');
+  const tasks = await api(srv.base, '/api/tasks');
   assert.equal(tasks.body.length, 60);
 });
 

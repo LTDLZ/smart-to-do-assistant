@@ -18,14 +18,22 @@ function parseTaskId(value) {
   return id;
 }
 
-/** GET /api/tasks?status= - tasks for a status (default Pending), most urgent first. */
-router.get('/', async (req, res, next) => {
-  try {
-    res.json(await listTasks({ status: req.query.status }));
-  } catch (error) {
-    next(error);
-  }
-});
+/** Handler for a task list filtered by status. `'all'` returns everything. */
+function listHandler(status) {
+  return async (req, res, next) => {
+    try {
+      res.json(await listTasks({ status }));
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+
+// Status lists. Declared before /:taskID so they are not read as task ids.
+router.get('/', listHandler('all'));
+router.get('/pending', listHandler('Pending'));
+router.get('/in-progress', listHandler('In Progress'));
+router.get('/completed', listHandler('Completed'));
 
 /** POST /api/tasks - create a task. */
 router.post('/', async (req, res, next) => {
