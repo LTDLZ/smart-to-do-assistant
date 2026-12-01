@@ -7,6 +7,7 @@ const statusButtons = [...document.querySelectorAll("[data-status-filter]")];
 const selectedStatuses = new Set(statusButtons.map((button) => button.dataset.statusFilter));
 const tasksPage = document.querySelector("#tasks-page");
 const overviewPage = document.querySelector("#overview-page");
+const renderTaskOverview = createTaskOverview(overviewPage);
 const newTaskPage = document.querySelector("#new-task-page");
 const newTaskForm = document.querySelector("#new-task-form");
 const cancelNewTask = document.querySelector("#cancel-new-task");
@@ -199,7 +200,7 @@ async function loadTasks({ afterSave = false } = {}) {
     taskList.setAttribute("aria-busy", "false");
     loadingTasks = false;
     syncTaskControls();
-    if (!detailPage.hidden || !newTaskPage.hidden) showPage();
+    if (!detailPage.hidden || !newTaskPage.hidden || !overviewPage.hidden) showPage();
   }
 }
 
@@ -222,6 +223,7 @@ function applyTaskChange(taskId, savedTask) {
   updateStatusCounts();
   renderFilteredTasks();
   if (savedTask && !detailPage.hidden && detailTask?.task_id === taskId) renderTaskDetail();
+  if (!overviewPage.hidden) renderTaskOverview(allTasks);
 }
 
 async function reconcileSavedTask(previousTask, savedTask) {
@@ -373,6 +375,7 @@ function showPage(focusHeading = false) {
   }
 
   if (page === detailPage) renderTaskDetail();
+  if (page === overviewPage) renderTaskOverview(allTasks, !retryButton.hidden);
   if (page === newTaskPage) renderTaskEditor();
   else editorRoute = null;
   const heading = page.querySelector("h1");

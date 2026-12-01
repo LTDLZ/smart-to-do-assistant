@@ -27,9 +27,67 @@
 
       <section id="overview-page" aria-labelledby="overview-heading" hidden>
         <h1 id="overview-heading" tabindex="-1">Overview</h1>
-        <div class="overview-placeholder">
-          <h2>Task charts</h2>
-          <p>Charts for task status, estimated time, and priorities will appear here.</p>
+        <p class="task-message" id="overview-status" role="status"></p>
+        <div class="overview-dashboard" hidden>
+          <div class="overview-summary" role="group" aria-label="Open tasks by deadline">
+            <button class="overview-stat overview-overdue" type="button" data-deadline-range="overdue" aria-pressed="false" aria-controls="overview-summary-result">
+              <span>Overdue</span><strong data-overview-count>0</strong>
+            </button>
+            <button class="overview-stat overview-today" type="button" data-deadline-range="today" aria-pressed="false" aria-controls="overview-summary-result">
+              <span>Due Today</span><strong data-overview-count>0</strong>
+            </button>
+            <button class="overview-stat overview-week" type="button" data-deadline-range="week" aria-pressed="false" aria-controls="overview-summary-result">
+              <span>Next 7 Days</span><strong data-overview-count>0</strong>
+            </button>
+          </div>
+          <section class="overview-selection overview-summary-result" id="overview-summary-result" aria-labelledby="overview-summary-selection" hidden>
+            <h2 class="overview-selection-title" id="overview-summary-selection"></h2>
+            <div class="overview-selection-content" aria-live="polite"></div>
+          </section>
+
+          <section class="overview-panel" aria-labelledby="overview-calendar-title">
+            <div class="overview-panel-heading">
+              <h2 id="overview-calendar-title">Deadline Calendar</h2>
+              <button class="overview-button" type="button" data-no-due-date aria-pressed="false" aria-controls="overview-calendar-result">
+                No Due Date <span data-overview-count></span>
+              </button>
+            </div>
+            <div class="overview-month-controls">
+              <button class="overview-button" type="button" data-month-offset="-1" aria-label="Previous month">Prev</button>
+              <h3 id="overview-calendar-month" aria-live="polite"></h3>
+              <button class="overview-button" type="button" data-month-offset="1" aria-label="Next month">Next</button>
+            </div>
+            <div class="overview-weekdays" aria-hidden="true">
+              <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+            </div>
+            <div class="overview-calendar-grid" role="group" aria-labelledby="overview-calendar-month"></div>
+            <div class="overview-selection" id="overview-calendar-result">
+              <h3 class="overview-selection-title"></h3>
+              <div class="overview-selection-content" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <section class="overview-panel" aria-labelledby="overview-matrix-title">
+            <h2 id="overview-matrix-title">Urgency × Importance</h2>
+            <p class="overview-axis-title">Importance</p>
+            <div class="overview-matrix" role="group" aria-label="Open tasks by urgency and importance"></div>
+            <p class="overview-axis-title overview-axis-horizontal">Urgency</p>
+            <div class="overview-selection" id="overview-matrix-result" hidden>
+              <h3 class="overview-selection-title"></h3>
+              <div class="overview-selection-content" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <section class="overview-panel" aria-labelledby="overview-priority-title">
+            <div class="overview-panel-heading">
+              <h2 id="overview-priority-title">Top Tasks</h2>
+              <div class="overview-ranking-controls" role="group" aria-label="Rank top tasks by">
+                <button class="overview-button" type="button" data-ranking="urgency" aria-pressed="true" aria-controls="overview-ranking-result">Urgency</button>
+                <button class="overview-button" type="button" data-ranking="importance" aria-pressed="false" aria-controls="overview-ranking-result">Importance</button>
+              </div>
+            </div>
+            <div id="overview-ranking-result" aria-live="polite"></div>
+          </section>
         </div>
       </section>
 
@@ -180,6 +238,7 @@
       </div>
     </nav>
     <script src="taskApi.js" defer></script>
+    <script src="overview.js" defer></script>
     <script src="app.js" defer></script>
   </body>
 </html>
