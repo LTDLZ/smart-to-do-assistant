@@ -7,8 +7,22 @@ const statusButtons = [...document.querySelectorAll("[data-status-filter]")];
 const selectedStatuses = new Set(statusButtons.map((button) => button.dataset.statusFilter));
 const tasksPage = document.querySelector("#tasks-page");
 const overviewPage = document.querySelector("#overview-page");
+const newTaskPage = document.querySelector("#new-task-page");
+const newTaskForm = document.querySelector("#new-task-form");
+const cancelNewTask = document.querySelector("#cancel-new-task");
+const createTaskButton = document.querySelector("#create-task");
+const detailPage = document.querySelector("#detail-page");
+const detailHeading = document.querySelector("#detail-heading");
+const detailContent = document.querySelector("#detail-content");
+const detailMessage = document.querySelector("#detail-message");
+const stepsCard = document.querySelector(".steps-card");
+const stepsList = document.querySelector("#suggested-steps");
+const stepsMessage = document.querySelector("#steps-message");
+const generateStepsButton = document.querySelector("#generate-steps");
 const navLinks = document.querySelectorAll(".bottom-nav a");
+const breakdowns = new Map();
 let allTasks = null;
+let detailTask = null;
 const actionLabels = new Map([
   ["Pending", "Start"],
   ["In Progress", "Done"],
@@ -20,12 +34,6 @@ const dateFormat = new Intl.DateTimeFormat("en-CA", {
   year: "numeric",
   timeZone: "UTC",
 });
-
-function comparePriority(a, b) {
-  return Number(a.status === "Completed") - Number(b.status === "Completed")
-    || (b.urgency ?? 0) - (a.urgency ?? 0)
-    || (b.importance ?? 0) - (a.importance ?? 0);
-}
 
 function renderRating(container, level) {
   container.dataset.level = level ?? "unknown";
@@ -41,7 +49,7 @@ function renderRating(container, level) {
 
   const value = document.createElement("span");
   value.textContent = level == null ? "Not rated" : `${level}/5`;
-  container.append(segments, value);
+  container.replaceChildren(segments, value);
 }
 
 function setCardExpanded(card, expanded) {
@@ -54,9 +62,8 @@ function setCardExpanded(card, expanded) {
   toggle.setAttribute("aria-label", `${expanded ? "Collapse" : "Expand"} ${title}`);
 }
 
-function renderTask(task, index) {
-  const card = cardTemplate.content.firstElementChild.cloneNode(true);
-  const field = (name) => card.querySelector(`[data-field="${name}"]`);
+function renderTaskFields(container, task) {
+  const field = (name) => container.querySelector(`[data-field="${name}"]`);
 
   field("title").textContent = task.title;
   field("status").textContent = task.status;
@@ -64,25 +71,32 @@ function renderTask(task, index) {
   field("description").hidden = !task.description;
   field("duration").textContent = task.duration == null ? "Not estimated" : `${task.duration} min`;
 
-  const dot = card.querySelector(".urgency-dot");
-  const urgencyLabel = task.urgency == null ? "Urgency not rated" : `Urgency ${task.urgency} out of 5`;
-  dot.dataset.level = task.urgency ?? "unknown";
-  dot.setAttribute("role", "img");
-  dot.setAttribute("aria-label", urgencyLabel);
-  dot.title = urgencyLabel;
-
   const due = field("due");
-  if (task.due_date) {
+  const dueDate = task.due_date ? new Date(`${task.due_date}T00:00:00Z`) : null;
+  if (dueDate && !Number.isNaN(dueDate.valueOf())) {
     const date = document.createElement("time");
     date.dateTime = task.due_date;
-    date.textContent = dateFormat.format(new Date(`${task.due_date}T00:00:00Z`));
-    due.append(date);
+    date.textContent = dateFormat.format(dueDate);
+    due.replaceChildren(date);
   } else {
     due.textContent = "No due date";
   }
 
   renderRating(field("urgency"), task.urgency);
   renderRating(field("importance"), task.importance);
+}
+
+function renderTask(task, index) {
+  const card = cardTemplate.content.firstElementChild.cloneNode(true);
+  renderTaskFields(card, task);
+  card.querySelector("[data-field=title]").href = `#task/${task.task_id}`;
+
+  const dot = card.querySelector(".urgency-dot");
+  const urgencyLabel = task.urgency == null ? "Urgency not rated" : `Urgency ${task.urgency} out of 5`;
+  dot.dataset.level = task.urgency ?? "unknown";
+  dot.setAttribute("role", "img");
+  dot.setAttribute("aria-label", urgencyLabel);
+  dot.title = urgencyLabel;
 
   const label = actionLabels.get(task.status) ?? "Update";
   for (const action of card.querySelectorAll(".status-action")) {
@@ -138,7 +152,7 @@ async function loadTasks() {
     const tasks = await getTasks();
     if (!Array.isArray(tasks)) throw new TypeError("Expected a task array");
 
-    allTasks = [...tasks].sort(comparePriority);
+    allTasks = tasks;
     updateStatusCounts();
     renderFilteredTasks();
   } catch {
@@ -148,19 +162,73 @@ async function loadTasks() {
   } finally {
     taskList.setAttribute("aria-busy", "false");
     refreshButton.disabled = false;
+    if (!detailPage.hidden) showPage();
   }
 }
 
-function showPage() {
-  const showOverview = window.location.hash === "#overview";
-  tasksPage.hidden = showOverview;
-  overviewPage.hidden = !showOverview;
+function renderSteps(taskId) {
+  const state = breakdowns.get(taskId);
+  const steps = state?.steps ?? [];
+  const items = steps.map((step) => {
+    const item = document.createElement("li");
+    item.textContent = step;
+    return item;
+  });
+  stepsList.replaceChildren(...items);
+  stepsList.hidden = steps.length === 0;
+
+  let message = "";
+  if (state?.loading) message = "Generating steps…";
+  else if (state?.failed) message = "Couldn’t generate steps. Try again.";
+  else if (isTaskPreview && steps.length) message = "Sample steps for this preview.";
+  stepsMessage.textContent = message;
+  stepsMessage.hidden = !message;
+  stepsCard.setAttribute("aria-busy", String(Boolean(state?.loading)));
+  generateStepsButton.disabled = Boolean(state?.loading);
+  generateStepsButton.textContent = state?.failed ? "Try Again" : "Generate Steps";
+}
+
+function renderTaskDetail() {
+  const taskId = Number(window.location.hash.slice("#task/".length));
+  detailTask = allTasks?.find((task) => task.task_id === taskId) ?? null;
+  detailContent.hidden = !detailTask;
+  detailMessage.hidden = Boolean(detailTask);
+
+  if (!detailTask) {
+    detailHeading.textContent = "Task Details";
+    detailMessage.textContent = allTasks
+      ? "Task not found."
+      : (retryButton.hidden ? "Loading task…" : "Couldn’t load this task. Return to Task List to retry.");
+    return;
+  }
+
+  renderTaskFields(detailPage, detailTask);
+  renderSteps(taskId);
+}
+
+function getPage(hash) {
+  if (hash === "#overview") return overviewPage;
+  if (hash === "#new-task") return newTaskPage;
+  if (/^#task\/[1-9]\d*$/.test(hash)) return detailPage;
+  return tasksPage;
+}
+
+function showPage(focusHeading = false) {
+  const page = getPage(window.location.hash);
+  for (const section of [tasksPage, overviewPage, newTaskPage, detailPage]) {
+    section.hidden = section !== page;
+  }
+
+  const activePage = page === detailPage ? tasksPage : page;
   for (const link of navLinks) {
-    const isActive = link.hash === (showOverview ? "#overview" : "#tasks");
-    if (isActive) link.setAttribute("aria-current", "page");
+    if (getPage(link.hash) === activePage) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  document.title = `${showOverview ? "Overview" : "Tasks"} | Smart To-Do Assistant`;
+
+  if (page === detailPage) renderTaskDetail();
+  const heading = page.querySelector("h1");
+  document.title = `${heading.textContent} | Smart To-Do Assistant`;
+  if (focusHeading) heading.focus({ preventScroll: true });
 }
 
 for (const button of statusButtons) {
@@ -173,10 +241,69 @@ for (const button of statusButtons) {
   });
 }
 
-window.addEventListener("hashchange", () => {
-  showPage();
+window.addEventListener("hashchange", (event) => {
+  if (window.location.hash === "#new-task") {
+    const previousHash = new URL(event.oldURL).hash;
+    cancelNewTask.href = getPage(previousHash) === tasksPage ? "#tasks" : previousHash;
+  }
   window.scrollTo(0, 0);
+  showPage(true);
 });
+
+generateStepsButton.addEventListener("click", async () => {
+  if (!detailTask) return;
+  const task = detailTask;
+  const taskId = task.task_id;
+  const previous = breakdowns.get(taskId);
+  if (previous?.loading) return;
+
+  const state = { loading: true, steps: previous?.steps ?? [] };
+  breakdowns.set(taskId, state);
+  renderSteps(taskId);
+  try {
+    state.steps = await getTaskSteps(task);
+  } catch {
+    state.failed = true;
+  } finally {
+    state.loading = false;
+    if (!detailPage.hidden && detailTask?.task_id === taskId) renderSteps(taskId);
+  }
+});
+
+createTaskButton.disabled = !isTaskPreview;
+document.querySelector("#create-task-note").textContent = isTaskPreview
+  ? "Preview only. New tasks last until you reload this page."
+  : "Task creation will be available once saving is connected.";
+const newTaskTitle = newTaskForm.elements.namedItem("title");
+newTaskTitle.addEventListener("input", () => newTaskTitle.setCustomValidity(""));
+cancelNewTask.addEventListener("click", () => newTaskForm.reset());
+
+newTaskForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!isTaskPreview) return;
+  const fields = new FormData(newTaskForm);
+  const title = String(fields.get("title")).trim();
+  if (!title) {
+    newTaskTitle.setCustomValidity("Enter a task title.");
+    newTaskTitle.reportValidity();
+    return;
+  }
+  const task = createPreviewTask({
+    title,
+    description: String(fields.get("description")).trim(),
+    due_date: fields.get("due_date") || null,
+    duration: fields.get("duration") ? Number(fields.get("duration")) : null,
+    importance: Number(fields.get("importance")),
+  });
+  if (allTasks) {
+    allTasks = getPreviewTasks();
+    updateStatusCounts();
+    renderFilteredTasks();
+  }
+  newTaskForm.reset();
+  window.location.hash = `#task/${task.task_id}`;
+});
+
 showPage();
 
 refreshButton.addEventListener("click", loadTasks);
