@@ -27,8 +27,12 @@ app.use(express.static(frontendDir));
   // Central error handler (keeps JSON responses consistent).
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
-    console.error(err);
-    res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+    if (process.env.NODE_ENV !== 'test') console.error(err);
+    // SQLite CHECK/NOT NULL violations are bad input, not server faults.
+    const isConstraint = typeof err.code === 'string' && err.code.startsWith('SQLITE_CONSTRAINT');
+    res.status(err.status || (isConstraint ? 400 : 500)).json({
+      error: err.message || 'Internal server error',
+    });
   });
 
   return app;

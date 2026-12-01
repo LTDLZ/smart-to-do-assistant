@@ -1,7 +1,7 @@
 # Smart To-Do Assistant - Backend
 
-Express + SQLite API for the task list. Read-only for now: two endpoints and a
-health check.
+Express API over SQLite. The database layer (`backend/database/`) is Elina's;
+this app is the HTTP layer on top of it.
 
 ## Run
 
@@ -11,10 +11,10 @@ npm install
 npm start
 ```
 
-Server runs on `http://localhost:3000`. The database file and `tasks` table are
-created on first start. `npm run dev` restarts on file changes. Needs Node 22.9+.
+Server runs on `http://localhost:3000`. Needs Node 22.9+. `npm run dev` restarts
+on file changes.
 
-The table starts empty, so load the sample data first:
+The table starts empty, so load the dataset first:
 
 ```bash
 curl.exe "http://localhost:3000/api/load-sample-data"
@@ -22,29 +22,53 @@ curl.exe "http://localhost:3000/api/load-sample-data"
 
 In PowerShell use `curl.exe`, not `curl` (that's an alias for `Invoke-WebRequest`).
 
-## Project structure
+## Layout
 
 ```
-backend/
-├── data/sample-tasks.csv          8 sample tasks
-├── src/
-│   ├── server.js                  starts the server
-│   ├── app.js                     express app and middleware
-│   ├── config.js                  env vars and paths
-│   ├── db/
-│   │   ├── index.js               sqlite connection
-│   │   └── schema.sql             tasks table
-│   ├── routes/
-│   │   ├── index.js               mounts the /api routers
-│   │   ├── tasks.routes.js        GET /api/tasks
-│   │   └── admin.routes.js        GET /api/load-sample-data
-│   ├── services/tasks.service.js  queries
-│   └── utils/csv.js               csv parsing and validation
-├── .env.example
-└── package.json
+smart-to-do-assistant/
+├── database/                       shared schema + dataset
+│   ├── schema.sql                  tasks table
+│   ├── ER-diagram.png
+│   └── data/checkpoint2-tasks.csv
+└── backend/
+    ├── database/                   data layer (CommonJS)
+    │   ├── package.json            scopes this folder to CommonJS
+    │   ├── db.js                   sqlite3 connection, runs the schema
+    │   └── taskRepository.js       CRUD, getTaskById, updateTaskPartial
+    ├── data/
+    │   ├── checkpoint2-tasks.csv   default dataset (30 tasks)
+    │   └── sample-tasks.csv
+    ├── src/
+    │   ├── server.js               starts the server
+    │   ├── app.js                  express app and middleware
+    │   ├── config.js               env vars and paths
+    │   ├── routes/
+    │   │   ├── index.js            mounts the /api routers
+    │   │   ├── tasks.routes.js     GET /api/tasks, POST /api/tasks/:id/breakdown
+    │   │   └── admin.routes.js     GET /api/load-sample-data
+    │   ├── services/
+    │   │   ├── tasks.service.js    async adapter over taskRepository + urgency
+    │   │   └── ai.service.js       OpenAI task breakdown
+    │   └── utils/csv.js            csv parsing and validation
+    ├── tests/                      API tests (one file per endpoint)
+    ├── test-*.cjs                  database-layer tests
+    ├── .env.example
+    └── package.json
 ```
 
 ## Endpoints
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | health check |
+| GET | `/api/tasks` | all tasks, most urgent first |
+| POST | `/api/tasks` | create a task |
+| GET | `/api/tasks/:id` | one task |
+| PUT | `/api/tasks/:id` | replace a task |
+| PATCH | `/api/tasks/:id` | update some fields |
+| DELETE | `/api/tasks/:id` | delete a task |
+| POST | `/api/tasks/:id/breakdown` | AI steps for a task |
+| GET | `/api/load-sample-data` | load the dataset |
 
 ### GET /api/health
 
@@ -54,12 +78,17 @@ backend/
 
 ### GET /api/tasks
 
-All tasks, most urgent first. `urgency` is computed from `due_date` on every
-request: 5 means overdue or due today, 1 means 11+ days out or no due date.
-Ties break by due date, then importance.
+Tasks for one status, most urgent first. Defaults to `Pending`. Use
+`?status=In Progress`, `?status=Completed` or `?status=all` for the others.
+
+`urgency` is computed from `due_date` on every request: 5 means overdue or due
+today, 1 means 11+ days out or no due date. Ties break by due date, then
+importance.
 
 ```bash
 curl.exe "http://localhost:3000/api/tasks"
+curl.exe "http://localhost:3000/api/tasks?status=Completed"
+curl.exe "http://localhost:3000/api/tasks?status=all"
 ```
 
 ```json
@@ -71,16 +100,60 @@ curl.exe "http://localhost:3000/api/tasks"
     "due_date": "2026-11-20",
     "duration": 90,
     "importance": 5,
-    "urgency": 4,
+    "urgency": 5,
     "status": "Pending"
   }
 ]
 ```
 
+### POST /api/tasks
+
+Creates a task. Only `title` is required. Returns 201.
+
+```bash
+curl.exe -X POST "http://localhost:3000/api/tasks" -H "Content-Type: application/json" -d "{\"title\":\"Write the report\",\"due_date\":\"2026-12-10\",\"importance\":4}"
+```
+
+### GET /api/tasks/:id
+
+```bash
+curl.exe "http://localhost:3000/api/tasks/1"
+```
+
+404 when the task doesn't exist.
+
+### PUT /api/tasks/:id and PATCH /api/tasks/:id
+
+`PUT` replaces the whole task. `PATCH` changes only the fields you send.
+
+```bash
+curl.exe -X PATCH "http://localhost:3000/api/tasks/1" -H "Content-Type: application/json" -d "{\"status\":\"Completed\"}"
+```
+
+### DELETE /api/tasks/:id
+
+```bash
+curl.exe -X DELETE "http://localhost:3000/api/tasks/1"
+```
+
+204 on success, 404 if it doesn't exist.
+
+### POST /api/tasks/:taskID/breakdown
+
+Asks OpenAI for 3-5 actionable steps for one task. Needs `OPENAI_API_KEY`.
+
+```bash
+curl.exe -X POST "http://localhost:3000/api/tasks/1/breakdown"
+```
+
+```json
+{ "task_id": 1, "steps": ["Draft the outline", "Fill in the budget", "Send for review"] }
+```
+
 ### GET /api/load-sample-data
 
-Reads `data/sample-tasks.csv` and loads it. `mode=replace` (default) clears the
-table first, `mode=append` adds rows with new ids.
+Reads `data/checkpoint2-tasks.csv` and loads it. `mode=replace` (default) clears
+the table first, `mode=append` adds rows with new ids.
 
 ```bash
 curl.exe "http://localhost:3000/api/load-sample-data"
@@ -89,20 +162,20 @@ curl.exe "http://localhost:3000/api/load-sample-data?mode=append"
 
 ```json
 {
-  "message": "Loaded 8 task(s) from the sample CSV.",
+  "message": "Loaded 30 task(s) from the sample CSV.",
   "mode": "replace",
-  "source": "...\\backend\\data\\sample-tasks.csv",
-  "inserted": 8,
-  "totalTasks": 8
+  "source": "...\\backend\\data\\checkpoint2-tasks.csv",
+  "inserted": 30,
+  "totalTasks": 30
 }
 ```
 
-Errors are JSON too: `{"error": "..."}`. 400 for a bad `mode`, 404 for an unknown
-route, 500 for a missing file or a bad CSV row.
+Errors are JSON: `{"error": "..."}`. 400 for bad input, 404 for a missing task,
+500 for anything unexpected (like a missing `OPENAI_API_KEY`).
 
 ## Database
 
-One table, defined in `src/db/schema.sql`:
+One table, defined in `database/schema.sql`:
 
 ```sql
 CREATE TABLE IF NOT EXISTS tasks (
@@ -117,8 +190,19 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 ```
 
-The file is `data/tasks.db`. To reset it, stop the server and delete
-`data/tasks.db*`, then start again.
+The file is `backend/database/tasks.db`. To reset it, stop the server and delete
+`backend/database/tasks.db*`, then start again.
+
+## Tests
+
+```bash
+cd backend
+npm test
+```
+
+One file per endpoint in `tests/`, run against a throwaway database, so they never
+touch `backend/database/tasks.db`. The `test-*.cjs` files in `backend/` are
+Elina's database-layer tests; `test-dataset.cjs` reads task JSON on stdin.
 
 ## CSV format
 
@@ -138,6 +222,8 @@ Copy `.env.example` to `.env`.
 | Variable | Default |
 | --- | --- |
 | `PORT` | `3000` |
-| `DB_FILE` | `./data/tasks.db` |
-| `SAMPLE_DATA_FILE` | `./data/sample-tasks.csv` |
+| `DB_FILE` | `./database/tasks.db` |
+| `SAMPLE_DATA_FILE` | `./data/checkpoint2-tasks.csv` |
+| `OPENAI_API_KEY` | (empty) |
+| `OPENAI_MODEL` | `gpt-4o-mini` |
 | `NODE_ENV` | `development` |

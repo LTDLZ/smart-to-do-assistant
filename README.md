@@ -24,6 +24,37 @@ An ITEC 4020 group project that helps users decide what to work on next and turn
 
 We will create sample task records and a labelled test set. We will use Precision@k to evaluate priority recommendations, score task breakdowns with a separate rubric, and measure AI response latency and API cost.
 
+## REST API
+
+The backend is a Node.js and Express API backed by SQLite, served on
+`http://localhost:3000`. Setup and run instructions are in `backend/README.md`.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/api/health` | Health check |
+| GET | `/api/tasks` | List tasks, most urgent first. Defaults to `Pending` |
+| POST | `/api/tasks` | Create a task |
+| GET | `/api/tasks/:id` | Get one task |
+| PUT | `/api/tasks/:id` | Replace a task |
+| PATCH | `/api/tasks/:id` | Update selected fields |
+| DELETE | `/api/tasks/:id` | Delete a task |
+| POST | `/api/tasks/:id/breakdown` | AI-generated steps for a task |
+| GET | `/api/load-sample-data` | Load the sample dataset |
+
+Notes:
+
+- **Urgency** is calculated from the due date on every request (1 = not urgent, 5 = overdue or due today), so the list comes back in priority order without storing a score.
+- The task list accepts a `status` filter: `Pending` (default), `In Progress`, `Completed`, or `all`.
+- Errors return JSON in the form `{ "error": "..." }`.
+
+```bash
+curl.exe "http://localhost:3000/api/tasks"
+curl.exe "http://localhost:3000/api/tasks?status=Completed"
+curl.exe -X POST "http://localhost:3000/api/tasks" -H "Content-Type: application/json" -d "{\"title\":\"Write the report\",\"due_date\":\"2026-12-10\",\"importance\":4}"
+```
+
+A task has `task_id`, `title`, `description`, `due_date`, `duration`, `importance` (1-5), `status`, and the computed `urgency`.
+
 ## Team branches
 
 | Team member | Working branch |

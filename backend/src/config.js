@@ -11,9 +11,9 @@ export const config = {
   rootDir,
   port: Number(process.env.PORT) || 3000,
   environment: process.env.NODE_ENV || 'development',
-  dbFile: process.env.DB_FILE ? fromRoot(process.env.DB_FILE) : path.join(rootDir, 'data', 'tasks.db'),
-  schemaFile: path.join(rootDir, 'src', 'db', 'schema.sql'),
+  // Shared schema, owned by the database layer at the repo root.
+  schemaFile: path.resolve(rootDir, '..', 'database', 'schema.sql'),
   sampleDataFile: process.env.SAMPLE_DATA_FILE
     ? fromRoot(process.env.SAMPLE_DATA_FILE)
-   : path.join(rootDir, 'data', 'checkpoint2-tasks.csv'),
+    : path.join(rootDir, 'data', 'checkpoint2-tasks.csv'),
 };
