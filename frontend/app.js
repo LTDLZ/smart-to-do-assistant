@@ -163,6 +163,7 @@ function renderFilteredTasks() {
   const visible = allTasks.filter((task) => selectedStatuses.has(task.status));
   taskList.replaceChildren(...visible.map(renderTask));
 
+  if (!retryButton.hidden) return;
   if (selectedStatuses.size === 0) {
     taskMessage.textContent = "Select a status to see tasks.";
   } else if (allTasks.length === 0) {
@@ -172,8 +173,8 @@ function renderFilteredTasks() {
   }
 }
 
-async function loadTasks() {
-  if (loadingTasks) return;
+async function loadTasks({ afterSave = false } = {}) {
+  if (loadingTasks) return false;
   loadingTasks = true;
   syncTaskControls();
   retryButton.hidden = true;
@@ -187,11 +188,13 @@ async function loadTasks() {
     allTasks = tasks;
     updateStatusCounts();
     renderFilteredTasks();
+    return true;
   } catch {
-    taskMessage.textContent = allTasks === null
-      ? "Couldn’t load tasks."
-      : "Couldn’t refresh tasks. Showing the current list.";
+    if (afterSave) taskMessage.textContent = "Task saved, but the list couldn’t refresh.";
+    else if (allTasks === null) taskMessage.textContent = "Couldn’t load tasks.";
+    else taskMessage.textContent = "Couldn’t refresh tasks. Showing the current list.";
     retryButton.hidden = false;
+    return false;
   } finally {
     taskList.setAttribute("aria-busy", "false");
     loadingTasks = false;
@@ -211,13 +214,25 @@ function syncTaskControls() {
 }
 
 function applyTaskChange(taskId, savedTask) {
-  allTasks ??= [];
+  if (!allTasks) return;
   const index = allTasks.findIndex((task) => task.task_id === taskId);
-  if (savedTask && index < 0) allTasks.push(savedTask);
-  else if (savedTask) allTasks[index] = savedTask;
-  else if (index >= 0) allTasks.splice(index, 1);
+  if (index < 0) return;
+  if (savedTask) allTasks[index] = savedTask;
+  else allTasks.splice(index, 1);
   updateStatusCounts();
   renderFilteredTasks();
+  if (savedTask && !detailPage.hidden && detailTask?.task_id === taskId) renderTaskDetail();
+}
+
+async function reconcileSavedTask(previousTask, savedTask) {
+  if (previousTask && previousTask.due_date === savedTask.due_date
+    && previousTask.importance === savedTask.importance && previousTask.urgency === savedTask.urgency) {
+    applyTaskChange(savedTask.task_id, savedTask);
+    return true;
+  }
+
+  // Insertions and changed ranking fields need a fresh server-ordered list.
+  return loadTasks({ afterSave: true });
 }
 
 async function changeTaskStatus(task, status, feedback) {
@@ -227,9 +242,12 @@ async function changeTaskStatus(task, status, feedback) {
   feedback.textContent = "Saving…";
   try {
     const saved = await updateTask(task.task_id, { status });
-    applyTaskChange(task.task_id, saved);
-    await loadTasks();
-    if (window.location.hash === originHash) feedback.textContent = `Task marked ${status.toLowerCase()}.`;
+    const synced = await reconcileSavedTask(task, saved);
+    if (window.location.hash === originHash) {
+      if (synced) feedback.textContent = `Task marked ${status.toLowerCase()}.`;
+      else if (feedback === detailFeedback) feedback.textContent = "Status saved. Return to Task List to retry refreshing.";
+      else feedback.textContent = "";
+    }
   } catch (error) {
     if (window.location.hash === originHash) feedback.textContent = error.message;
   } finally {
@@ -254,7 +272,6 @@ deleteDialog.addEventListener("close", async () => {
     applyTaskChange(task.task_id);
     if (window.location.hash === `#task/${task.task_id}`) window.location.hash = "#tasks";
     listFeedback.textContent = "Task deleted.";
-    await loadTasks();
   } catch (error) {
     if (window.location.hash === originHash) feedback.textContent = error.message;
   } finally {
@@ -443,10 +460,9 @@ newTaskForm.addEventListener("submit", async (event) => {
   try {
     const saved = current ? await updateTask(editId, changes) : await createTask(values);
     if (current && ("title" in changes || "description" in changes)) breakdowns.delete(editId);
-    applyTaskChange(saved.task_id, saved);
-    await loadTasks();
+    const synced = await reconcileSavedTask(current, saved);
     if (window.location.hash === originHash) {
-      window.location.hash = `#task/${saved.task_id}`;
+      window.location.hash = synced ? `#task/${saved.task_id}` : "#tasks";
     }
   } catch (error) {
     if (window.location.hash === originHash) editorFeedback.textContent = error.message;
