@@ -85,4 +85,71 @@ function deleteTask(taskId) {
   });
 }
 
-module.exports = { addTask, getAllTasks, updateTask, deleteTask };
+// Retrieve a single task by its ID
+function getTaskById(taskId) {
+  return new Promise((resolve, reject) => {
+    const sql = "SELECT * FROM tasks WHERE task_id = ?";
+
+    db.get(sql, [taskId], (err, row) => {
+      if (err) {
+        reject(err);
+      } else {
+        resolve(row || null);
+      }
+    });
+  });
+}
+
+// Update only the fields provided
+function updateTaskPartial(taskId, changes) {
+  const allowedFields = [
+    "title",
+    "description",
+    "due_date",
+    "duration",
+    "importance",
+    "status"
+  ];
+
+  const fields = Object.keys(changes);
+
+  if (fields.length === 0) {
+    return Promise.reject(
+      new Error("No fields provided for update")
+    );
+  }
+
+  if (fields.some(field => !allowedFields.includes(field))) {
+    return Promise.reject(
+      new Error("Invalid update field")
+    );
+  }
+
+  const assignments = fields
+    .map(field => `${field} = ?`)
+    .join(", ");
+
+  const values = fields.map(field => changes[field]);
+
+  return new Promise((resolve, reject) => {
+    const sql = `UPDATE tasks SET ${assignments}
+                 WHERE task_id = ?`;
+
+    db.run(sql, [...values, taskId], function (err) {
+      if (err) {
+        reject(err);
+      } else {
+        resolve(this.changes);
+      }
+    });
+  });
+}
+
+module.exports = {
+  addTask,
+  getAllTasks,
+  updateTask,
+  deleteTask,
+  getTaskById,
+  updateTaskPartial
+};
