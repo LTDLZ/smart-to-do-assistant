@@ -6,6 +6,7 @@
     "description": "REST API for managing tasks. Urgency is computed from the due date on every request rather than stored in the database."
   },
   "servers": [
+    { "url": "/", "description": "Same host that served these docs (works locally and when deployed)" },
     { "url": "http://localhost:3000", "description": "Local development" }
   ],
   "tags": [
