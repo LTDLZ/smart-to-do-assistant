@@ -243,8 +243,10 @@ Copy `.env.example` to `.env`.
 
 ## Deploying to AWS (EC2)
 
-One Ubuntu instance running the API with Node. The whole repo has to be on the
-box, because the schema sits at the repo root (`database/schema.sql`).
+One Ubuntu instance running the API with Node. Deploy the **whole repo**, not
+just `backend/` — the API reads its schema from `database/schema.sql` at the repo
+root, so a backend-only deploy fails at startup with `ENOENT`. Both folders are
+required.
 
 **1. Launch the instance.** Ubuntu 22.04 or newer; `t3.micro` is enough. In the
 security group, allow inbound SSH (22) and the API port (3000, or 80 if you put

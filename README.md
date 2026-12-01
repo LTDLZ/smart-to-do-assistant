@@ -61,9 +61,11 @@ A task has `task_id`, `title`, `description`, `due_date`, `duration`, `importanc
 
 ## Deployment
 
-The plan is a single AWS EC2 instance running the API with Node. Because the app
-serves its own API docs, once it is up the whole team can browse and try the API
-at `http://<host>:3000/api/docs` with nothing to install.
+The plan is a single AWS EC2 instance running the API with Node. Deploy the whole
+repo — both `backend/` and `database/`. The API reads its schema from
+`database/schema.sql` at the repo root, so shipping only `backend/` will not
+start. Because the app serves its own API docs, once it is up the whole team can
+browse and try the API at `http://<host>:3000/api/docs` with nothing to install.
 
 Step-by-step EC2 instructions are in
 [`backend/README.md`](backend/README.md#deploying-to-aws-ec2).
