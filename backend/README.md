@@ -52,6 +52,7 @@ smart-to-do-assistant/
     │   └── utils/csv.js            csv parsing and validation
     ├── tests/                      API tests (one file per endpoint)
     ├── test-*.cjs                  database-layer tests
+    ├── openapi.json                OpenAPI 3.1 spec
     ├── .env.example
     └── package.json
 ```
@@ -239,3 +240,79 @@ Copy `.env.example` to `.env`.
 | `OPENAI_API_KEY` | (empty) |
 | `OPENAI_MODEL` | `gpt-4o-mini` |
 | `NODE_ENV` | `development` |
+
+## Deploying to AWS (EC2)
+
+One Ubuntu instance running the API with Node. The whole repo has to be on the
+box, because the schema sits at the repo root (`database/schema.sql`).
+
+**1. Launch the instance.** Ubuntu 22.04 or newer; `t3.micro` is enough. In the
+security group, allow inbound SSH (22) and the API port (3000, or 80 if you put
+nginx in front).
+
+**2. Install Node and git.**
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git curl
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs
+node -v   # v22.9 or newer
+```
+
+If `npm install` later fails building `sqlite3`, add the build tools and retry:
+`sudo apt-get install -y build-essential python3`.
+
+**3. Clone and install.**
+
+```bash
+git clone https://github.com/LTDLZ/smart-to-do-assistant.git
+cd smart-to-do-assistant/backend
+npm install
+```
+
+**4. Configure.** Create `.env` (it's git-ignored, so it isn't in the clone):
+
+```bash
+cp .env.example .env
+nano .env
+```
+
+```
+PORT=3000
+NODE_ENV=production
+OPENAI_API_KEY=sk-...
+```
+
+`DB_FILE` defaults to `backend/database/tasks.db`.
+
+**5. Seed the data (optional).**
+
+```bash
+curl "http://localhost:3000/api/load-sample-data"
+```
+
+**6. Keep it running with pm2.** `pm2 start npm -- start` is the reliable form,
+because it runs the `start` script and therefore picks up `.env`.
+
+```bash
+sudo npm install -g pm2
+pm2 start npm --name todo-api -- start
+pm2 save
+pm2 startup   # run the command it prints
+```
+
+**7. Open it.**
+
+- API docs: `http://<ec2-public-ip>:3000/api/docs`
+- The Swagger "Try it out" button hits the same host that served the page, so it
+  works on the instance without editing the spec.
+
+To ship an update: `git pull && npm install && pm2 restart todo-api`.
+
+Two things to know:
+
+- `/api/docs` is always on, so anyone with the URL can read and call the API.
+  Fine for a course demo; add auth if it needs to be locked down.
+- The database file is created on the instance and is git-ignored, so it starts
+  empty. Run step 5 after the first deploy.

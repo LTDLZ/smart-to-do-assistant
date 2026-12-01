@@ -59,6 +59,15 @@ curl.exe -X POST "http://localhost:3000/api/tasks" -H "Content-Type: application
 
 A task has `task_id`, `title`, `description`, `due_date`, `duration`, `importance` (1-5), `status`, and the computed `urgency`.
 
+## Deployment
+
+The plan is a single AWS EC2 instance running the API with Node. Because the app
+serves its own API docs, once it is up the whole team can browse and try the API
+at `http://<host>:3000/api/docs` with nothing to install.
+
+Step-by-step EC2 instructions are in
+[`backend/README.md`](backend/README.md#deploying-to-aws-ec2).
+
 ## Team branches
 
 | Team member | Working branch |
