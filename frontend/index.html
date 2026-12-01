@@ -34,33 +34,33 @@
       </section>
 
       <section id="new-task-page" class="subpage" aria-labelledby="new-task-heading" hidden>
-        <a class="back-link" id="cancel-new-task" href="#tasks">Cancel</a>
-        <h1 id="new-task-heading" tabindex="-1">New Task</h1>
+        <a class="back-link" id="cancel-new-task" href="#tasks" hidden>Cancel</a>
+        <h1 class="is-centered" id="new-task-heading" tabindex="-1">New Task</h1>
         <p class="task-message action-feedback" id="editor-unavailable" role="status"></p>
         <form id="new-task-form" class="editor">
-          <label for="new-title">Title</label>
+          <label for="new-title">Title <span class="required-label" aria-hidden="true">Required</span></label>
           <input id="new-title" name="title" type="text" maxlength="160" required>
 
-          <label for="new-description">Description <span>Optional</span></label>
+          <label for="new-description">Description</label>
           <textarea id="new-description" name="description" rows="3" maxlength="1000"></textarea>
 
-          <label for="new-due-date">Due date <span>Optional</span></label>
+          <label for="new-due-date">Due date</label>
           <input id="new-due-date" name="due_date" type="date">
 
-          <label for="new-duration">Estimated time (minutes) <span>Optional</span></label>
+          <label for="new-duration">Estimated time (minutes)</label>
           <input id="new-duration" name="duration" type="number" inputmode="numeric" min="1" step="1">
 
-          <label for="new-importance">Importance</label>
-          <select id="new-importance" name="importance">
+          <label for="new-importance">Importance <span class="required-label" aria-hidden="true">Required</span></label>
+          <select id="new-importance" name="importance" required>
+            <option value="" disabled selected>Choose importance</option>
             <option value="1">1 — Very low</option>
             <option value="2">2 — Low</option>
-            <option value="3" selected>3 — Medium</option>
+            <option value="3">3 — Medium</option>
             <option value="4">4 — High</option>
             <option value="5">5 — Very high</option>
           </select>
 
-          <button class="task-action primary-action" id="create-task" type="submit" aria-describedby="create-task-note">Create Task</button>
-          <p class="form-note" id="create-task-note"></p>
+          <button class="task-action primary-action" id="create-task" type="submit">Create Task</button>
           <p class="task-message action-feedback" id="editor-feedback" role="status"></p>
         </form>
       </section>
@@ -159,9 +159,10 @@
       <div class="page-width bottom-nav-links">
         <a href="#overview" aria-label="Overview" title="Overview">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <rect x="2.35" y="13.2" width="4.5" height="7" rx=".85"/>
-            <rect x="9.75" y="8.7" width="4.5" height="11.5" rx=".85"/>
-            <rect x="17.15" y="3.8" width="4.5" height="16.4" rx=".85"/>
+            <path d="M3 4v17h18"/>
+            <rect x="6.25" y="12.5" width="3" height="5.25" rx=".55"/>
+            <rect x="11.5" y="5.25" width="3" height="12.5" rx=".55"/>
+            <rect x="16.75" y="9" width="3" height="8.75" rx=".55"/>
           </svg>
         </a>
         <a href="#new-task" class="new-task-link" aria-label="New Task" title="New Task">

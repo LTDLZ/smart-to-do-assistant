@@ -33,7 +33,6 @@ let detailTask = null;
 let loadingTasks = false;
 let savingTask = false;
 let editorRoute = null;
-let newTaskReturnHash = "#tasks";
 let pendingDelete = null;
 const taskActions = new Map([
   ["Pending", { label: "Start", nextStatus: "In Progress" }],
@@ -311,7 +310,9 @@ function renderTaskEditor() {
   const id = editing ? Number(hash.split("/")[1]) : null;
   const task = allTasks?.find((item) => item.task_id === id);
   editorHeading.textContent = editing ? "Edit Task" : "New Task";
-  cancelNewTask.href = editing ? `#task/${id}` : newTaskReturnHash;
+  editorHeading.classList.toggle("is-centered", !editing);
+  cancelNewTask.hidden = !editing;
+  if (editing) cancelNewTask.href = `#task/${id}`;
   newTaskForm.hidden = editing && !task;
   if (newTaskForm.hidden) {
     if (allTasks) editorUnavailable.textContent = "Task not found.";
@@ -372,11 +373,7 @@ for (const button of statusButtons) {
   });
 }
 
-window.addEventListener("hashchange", (event) => {
-  if (window.location.hash === "#new-task") {
-    const previousHash = new URL(event.oldURL).hash;
-    newTaskReturnHash = getPage(previousHash) === newTaskPage || !previousHash ? "#tasks" : previousHash;
-  }
+window.addEventListener("hashchange", () => {
   detailFeedback.textContent = "";
   window.scrollTo(0, 0);
   showPage(true);
@@ -402,9 +399,6 @@ generateStepsButton.addEventListener("click", async () => {
   }
 });
 
-document.querySelector("#create-task-note").textContent = isTaskPreview
-  ? "Preview changes last until you reload this page."
-  : "";
 const newTaskTitle = newTaskForm.elements.namedItem("title");
 newTaskTitle.addEventListener("input", () => newTaskTitle.setCustomValidity(""));
 cancelNewTask.addEventListener("click", () => newTaskForm.reset());
@@ -423,12 +417,17 @@ newTaskForm.addEventListener("submit", async (event) => {
     newTaskTitle.reportValidity();
     return;
   }
+  const importance = fields.get("importance");
+  if (!importance) {
+    newTaskForm.elements.namedItem("importance").reportValidity();
+    return;
+  }
   const values = {
     title,
     description: String(fields.get("description")).trim() || null,
     due_date: fields.get("due_date") || null,
     duration: fields.get("duration") ? Number(fields.get("duration")) : null,
-    importance: Number(fields.get("importance")),
+    importance: Number(importance),
   };
   const changes = current
     ? Object.fromEntries(Object.entries(values).filter(([name, value]) => (current[name] ?? null) !== value))
@@ -457,7 +456,23 @@ newTaskForm.addEventListener("submit", async (event) => {
   }
 });
 
-showPage();
+function showInitialPage() {
+  const visitKey = "smart-to-do-assistant:visited";
+  let firstVisit = true;
+  try {
+    firstVisit = window.localStorage.getItem(visitKey) !== "1";
+    if (firstVisit) window.localStorage.setItem(visitKey, "1");
+  } catch {
+    // Storage may be unavailable when opening the standalone preview.
+  }
+
+  if (firstVisit && !window.location.hash) {
+    window.history.replaceState(null, "", "#new-task");
+  }
+  showPage();
+}
+
+showInitialPage();
 
 refreshButton.addEventListener("click", () => {
   listFeedback.textContent = "";
