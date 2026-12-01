@@ -14,7 +14,7 @@ const router = Router();
  *   - mode=replace (default) -> wipes the tasks table, then inserts the CSV rows
  *   - mode=append            -> adds the CSV rows on top of the existing ones
  */
-router.get('/', (req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
     const mode = String(req.query.mode ?? 'replace').toLowerCase();
     if (!['replace', 'append'].includes(mode)) {
@@ -32,12 +32,12 @@ router.get('/', (req, res, next) => {
 
     let inserted;
     if (mode === 'replace') {
-      inserted = replaceTasks(parsed);
+      inserted = await replaceTasks(parsed);
     } else {
       // On append, drop the CSV ids so SQLite assigns fresh ones and the
       // insert cannot collide with tasks that are already stored.
       const withoutIds = parsed.map((task) => ({ ...task, task_id: null }));
-      inserted = appendTasks(withoutIds);
+      inserted = await appendTasks(withoutIds);
     }
 
     res.json({
@@ -45,7 +45,7 @@ router.get('/', (req, res, next) => {
       mode,
       source: config.sampleDataFile,
       inserted,
-      totalTasks: countTasks(),
+      totalTasks: await countTasks(),
     });
   } catch (error) {
     next(error);
