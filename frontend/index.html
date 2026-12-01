@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>Tasks | Smart To-Do Assistant</title>
+    <title>Task List | Smart To-Do Assistant</title>
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
     <main class="page-width">
       <section id="tasks-page" aria-labelledby="tasks-heading">
         <div class="task-list-heading">
-          <h1 id="tasks-heading">Tasks</h1>
+          <h1 id="tasks-heading" tabindex="-1">Task List</h1>
           <button class="task-action" id="refresh-tasks" type="button" disabled>Refresh</button>
         </div>
         <div class="status-filters" role="group" aria-label="Filter tasks by status">
@@ -25,10 +25,76 @@
       </section>
 
       <section id="overview-page" aria-labelledby="overview-heading" hidden>
-        <h1 id="overview-heading">Overview</h1>
+        <h1 id="overview-heading" tabindex="-1">Overview</h1>
         <div class="overview-placeholder">
           <h2>Task charts</h2>
           <p>Charts for task status, estimated time, and priorities will appear here.</p>
+        </div>
+      </section>
+
+      <section id="new-task-page" class="subpage" aria-labelledby="new-task-heading" hidden>
+        <a class="back-link" id="cancel-new-task" href="#tasks">Cancel</a>
+        <h1 id="new-task-heading" tabindex="-1">New Task</h1>
+        <form id="new-task-form" class="editor">
+          <label for="new-title">Title</label>
+          <input id="new-title" name="title" type="text" maxlength="160" required>
+
+          <label for="new-description">Description <span>Optional</span></label>
+          <textarea id="new-description" name="description" rows="3" maxlength="1000"></textarea>
+
+          <label for="new-due-date">Due date <span>Optional</span></label>
+          <input id="new-due-date" name="due_date" type="date">
+
+          <label for="new-duration">Estimated time (minutes) <span>Optional</span></label>
+          <input id="new-duration" name="duration" type="number" inputmode="numeric" min="1" step="1">
+
+          <label for="new-importance">Importance</label>
+          <select id="new-importance" name="importance">
+            <option value="1">1 — Very low</option>
+            <option value="2">2 — Low</option>
+            <option value="3" selected>3 — Medium</option>
+            <option value="4">4 — High</option>
+            <option value="5">5 — Very high</option>
+          </select>
+
+          <button class="task-action primary-action" id="create-task" type="submit" aria-describedby="create-task-note">Create Task</button>
+          <p class="form-note" id="create-task-note"></p>
+        </form>
+      </section>
+
+      <section id="detail-page" class="subpage" aria-labelledby="detail-heading" hidden>
+        <a class="back-link" href="#tasks">Task List</a>
+        <h1 id="detail-heading" data-field="title" tabindex="-1">Task Details</h1>
+        <p class="task-message" id="detail-message" role="status" hidden></p>
+        <div id="detail-content" hidden>
+          <div class="detail-card">
+            <span class="task-status" data-field="status"></span>
+            <p class="task-description" data-field="description"></p>
+            <dl class="task-details">
+              <div>
+                <dt>Due date</dt>
+                <dd data-field="due"></dd>
+              </div>
+              <div>
+                <dt>Estimated time</dt>
+                <dd data-field="duration"></dd>
+              </div>
+              <div>
+                <dt>Urgency</dt>
+                <dd class="task-rating" data-field="urgency"></dd>
+              </div>
+              <div>
+                <dt>Importance</dt>
+                <dd class="task-rating" data-field="importance"></dd>
+              </div>
+            </dl>
+          </div>
+          <div class="steps-card" aria-busy="false">
+            <h2>Suggested Steps</h2>
+            <ol id="suggested-steps" hidden></ol>
+            <p class="task-message" id="steps-message" role="status" hidden></p>
+            <button class="task-action primary-action" id="generate-steps" type="button">Generate Steps</button>
+          </div>
         </div>
       </section>
 
@@ -36,7 +102,7 @@
         <article class="task-card">
           <header class="task-heading">
             <span class="urgency-dot"></span>
-            <h2 class="task-title" data-field="title"></h2>
+            <h2 class="task-title"><a data-field="title" href="#tasks"></a></h2>
             <button class="status-action quick-status-action" type="button" disabled></button>
             <button class="task-toggle" type="button" aria-expanded="false"></button>
           </header>
@@ -73,8 +139,25 @@
     </main>
     <nav class="bottom-nav" aria-label="Main navigation">
       <div class="page-width bottom-nav-links">
-        <a href="#tasks" aria-current="page">Tasks</a>
-        <a href="#overview">Overview</a>
+        <a href="#overview" aria-label="Overview" title="Overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <rect x="2.35" y="13.2" width="4.5" height="7" rx=".85"/>
+            <rect x="9.75" y="8.7" width="4.5" height="11.5" rx=".85"/>
+            <rect x="17.15" y="3.8" width="4.5" height="16.4" rx=".85"/>
+          </svg>
+        </a>
+        <a href="#new-task" class="new-task-link" aria-label="New Task" title="New Task">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 3.7v16.6M3.7 12h16.6"/>
+          </svg>
+        </a>
+        <a href="#tasks" aria-label="Task List" title="Task List" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m2 5.5 2 2 3.5-4M11 5.5h11M11 12h11M11 18.5h11"/>
+            <rect x="2.4" y="10.35" width="3.3" height="3.3" rx=".55"/>
+            <rect x="2.4" y="16.85" width="3.3" height="3.3" rx=".55"/>
+          </svg>
+        </a>
       </div>
     </nav>
     <script src="taskApi.js" defer></script>
