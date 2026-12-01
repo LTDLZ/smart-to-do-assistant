@@ -213,13 +213,30 @@ h1 {
 }
 
 .status-action {
-  min-height: 2rem;
-  padding: 0.25rem 0.375rem;
-  border: 1px solid #d4deeb;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid #b5c6de;
   border-radius: 0.5rem;
-  color: #595f6c;
-  background: #f0f3f8;
+  color: #184275;
+  background: #edf5ff;
   font: 650 0.875rem/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.status-action:focus-visible {
+  outline: 2px solid #245aae;
+  outline-offset: 2px;
+}
+
+.status-action:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.danger-action {
+  border-color: #e8b7b9;
+  background: #fff2f3;
+  color: #962528;
 }
 
 .task-body {
@@ -242,6 +259,51 @@ h1 {
 .task-footer .status-action {
   min-width: 4rem;
   min-height: 2.75rem;
+}
+
+.edit-task-link {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+.action-feedback:not(:empty) {
+  margin: 0.75rem 0;
+}
+
+.action-feedback:empty,
+.form-note:empty {
+  display: none;
+}
+
+.delete-dialog {
+  width: min(25rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  border: 1px solid #d4deeb;
+  border-radius: 1rem;
+  color: #18263b;
+  background: #fff;
+}
+
+.delete-dialog::backdrop {
+  background: rgb(24 38 59 / 55%);
+}
+
+.delete-dialog h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.delete-dialog p {
+  margin: 0.5rem 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .task-status {

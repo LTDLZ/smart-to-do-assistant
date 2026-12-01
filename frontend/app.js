@@ -11,10 +11,17 @@ const newTaskPage = document.querySelector("#new-task-page");
 const newTaskForm = document.querySelector("#new-task-form");
 const cancelNewTask = document.querySelector("#cancel-new-task");
 const createTaskButton = document.querySelector("#create-task");
+const editorHeading = document.querySelector("#new-task-heading");
+const editorUnavailable = document.querySelector("#editor-unavailable");
+const editorFeedback = document.querySelector("#editor-feedback");
+const listFeedback = document.querySelector("#list-action-feedback");
 const detailPage = document.querySelector("#detail-page");
 const detailHeading = document.querySelector("#detail-heading");
 const detailContent = document.querySelector("#detail-content");
 const detailMessage = document.querySelector("#detail-message");
+const detailFeedback = document.querySelector("#detail-action-feedback");
+const deleteDialog = document.querySelector("#delete-dialog");
+const deleteDescription = document.querySelector("#delete-description");
 const stepsCard = document.querySelector(".steps-card");
 const stepsList = document.querySelector("#suggested-steps");
 const stepsMessage = document.querySelector("#steps-message");
@@ -23,10 +30,15 @@ const navLinks = document.querySelectorAll(".bottom-nav a");
 const breakdowns = new Map();
 let allTasks = null;
 let detailTask = null;
-const actionLabels = new Map([
-  ["Pending", "Start"],
-  ["In Progress", "Done"],
-  ["Completed", "Delete"],
+let loadingTasks = false;
+let savingTask = false;
+let editorRoute = null;
+let newTaskReturnHash = "#tasks";
+let pendingDelete = null;
+const taskActions = new Map([
+  ["Pending", { label: "Start", nextStatus: "In Progress" }],
+  ["In Progress", { label: "Done", nextStatus: "Completed" }],
+  ["Completed", { label: "Delete", nextStatus: null }],
 ]);
 const dateFormat = new Intl.DateTimeFormat("en-CA", {
   month: "short",
@@ -86,6 +98,31 @@ function renderTaskFields(container, task) {
   renderRating(field("importance"), task.importance);
 }
 
+function renderTaskActions(container, task, feedback) {
+  const action = taskActions.get(task.status);
+  container.querySelector(".edit-task-link").href = `#task/${task.task_id}/edit`;
+  for (const button of container.querySelectorAll(".status-action")) {
+    button.hidden = !action;
+    if (!action) continue;
+    button.disabled = loadingTasks || savingTask;
+    button.textContent = action.label;
+    button.setAttribute("aria-label", `${action.label} ${task.title}`);
+    button.classList.toggle("danger-action", action.nextStatus === null);
+    button.onclick = () => {
+      if (loadingTasks || savingTask) return;
+      if (action.nextStatus !== null) {
+        changeTaskStatus(task, action.nextStatus, feedback);
+        return;
+      }
+
+      pendingDelete = { task, feedback };
+      deleteDescription.textContent = `“${task.title}” will be removed from the task list.`;
+      deleteDialog.returnValue = "";
+      deleteDialog.showModal();
+    };
+  }
+}
+
 function renderTask(task, index) {
   const card = cardTemplate.content.firstElementChild.cloneNode(true);
   renderTaskFields(card, task);
@@ -98,11 +135,7 @@ function renderTask(task, index) {
   dot.setAttribute("aria-label", urgencyLabel);
   dot.title = urgencyLabel;
 
-  const label = actionLabels.get(task.status) ?? "Update";
-  for (const action of card.querySelectorAll(".status-action")) {
-    action.textContent = label;
-    action.setAttribute("aria-label", `${label} ${task.title}`);
-  }
+  renderTaskActions(card, task, listFeedback);
 
   const detailsId = `task-details-${index}`;
   card.querySelector(".task-body").id = detailsId;
@@ -141,12 +174,12 @@ function renderFilteredTasks() {
 }
 
 async function loadTasks() {
-  allTasks = null;
-  refreshButton.disabled = true;
+  if (loadingTasks) return;
+  loadingTasks = true;
+  syncTaskControls();
   retryButton.hidden = true;
   taskList.setAttribute("aria-busy", "true");
-  taskList.replaceChildren();
-  taskMessage.textContent = "Loading tasks…";
+  taskMessage.textContent = allTasks === null ? "Loading tasks…" : "Refreshing tasks…";
 
   try {
     const tasks = await getTasks();
@@ -156,15 +189,80 @@ async function loadTasks() {
     updateStatusCounts();
     renderFilteredTasks();
   } catch {
-    allTasks = null;
-    taskMessage.textContent = "Couldn’t load tasks.";
+    taskMessage.textContent = allTasks === null
+      ? "Couldn’t load tasks."
+      : "Couldn’t refresh tasks. Showing the current list.";
     retryButton.hidden = false;
   } finally {
     taskList.setAttribute("aria-busy", "false");
-    refreshButton.disabled = false;
-    if (!detailPage.hidden) showPage();
+    loadingTasks = false;
+    syncTaskControls();
+    if (!detailPage.hidden || !newTaskPage.hidden) showPage();
   }
 }
+
+function syncTaskControls() {
+  const busy = loadingTasks || savingTask;
+  for (const button of document.querySelectorAll(".status-action")) button.disabled = busy;
+  for (const field of newTaskForm.querySelectorAll("input, textarea, select")) field.disabled = savingTask;
+  refreshButton.disabled = busy;
+  retryButton.disabled = busy;
+  createTaskButton.disabled = busy;
+  newTaskForm.setAttribute("aria-busy", String(savingTask));
+}
+
+function applyTaskChange(taskId, savedTask) {
+  allTasks ??= [];
+  const index = allTasks.findIndex((task) => task.task_id === taskId);
+  if (savedTask && index < 0) allTasks.push(savedTask);
+  else if (savedTask) allTasks[index] = savedTask;
+  else if (index >= 0) allTasks.splice(index, 1);
+  updateStatusCounts();
+  renderFilteredTasks();
+}
+
+async function changeTaskStatus(task, status, feedback) {
+  const originHash = window.location.hash;
+  savingTask = true;
+  syncTaskControls();
+  feedback.textContent = "Saving…";
+  try {
+    const saved = await updateTask(task.task_id, { status });
+    applyTaskChange(task.task_id, saved);
+    await loadTasks();
+    if (window.location.hash === originHash) feedback.textContent = `Task marked ${status.toLowerCase()}.`;
+  } catch (error) {
+    if (window.location.hash === originHash) feedback.textContent = error.message;
+  } finally {
+    savingTask = false;
+    syncTaskControls();
+  }
+}
+
+deleteDialog.addEventListener("close", async () => {
+  const selection = pendingDelete;
+  pendingDelete = null;
+  if (deleteDialog.returnValue !== "delete" || !selection || loadingTasks || savingTask) return;
+
+  const { task, feedback } = selection;
+  const originHash = window.location.hash;
+  savingTask = true;
+  syncTaskControls();
+  feedback.textContent = "Deleting…";
+  try {
+    await deleteTask(task.task_id);
+    breakdowns.delete(task.task_id);
+    applyTaskChange(task.task_id);
+    if (window.location.hash === `#task/${task.task_id}`) window.location.hash = "#tasks";
+    listFeedback.textContent = "Task deleted.";
+    await loadTasks();
+  } catch (error) {
+    if (window.location.hash === originHash) feedback.textContent = error.message;
+  } finally {
+    savingTask = false;
+    syncTaskControls();
+  }
+});
 
 function renderSteps(taskId) {
   const state = breakdowns.get(taskId);
@@ -203,12 +301,41 @@ function renderTaskDetail() {
   }
 
   renderTaskFields(detailPage, detailTask);
+  renderTaskActions(detailContent, detailTask, detailFeedback);
   renderSteps(taskId);
+}
+
+function renderTaskEditor() {
+  const hash = window.location.hash;
+  const editing = hash.endsWith("/edit");
+  const id = editing ? Number(hash.split("/")[1]) : null;
+  const task = allTasks?.find((item) => item.task_id === id);
+  editorHeading.textContent = editing ? "Edit Task" : "New Task";
+  cancelNewTask.href = editing ? `#task/${id}` : newTaskReturnHash;
+  newTaskForm.hidden = editing && !task;
+  if (newTaskForm.hidden) {
+    if (allTasks) editorUnavailable.textContent = "Task not found.";
+    else editorUnavailable.textContent = retryButton.hidden ? "Loading task…" : "Couldn’t load the task.";
+    return;
+  }
+  editorUnavailable.textContent = "";
+  if (editorRoute === hash) return;
+
+  editorRoute = hash;
+  newTaskForm.reset();
+  newTaskForm.elements.namedItem("title").setCustomValidity("");
+  editorFeedback.textContent = "";
+  createTaskButton.textContent = editing ? "Save Changes" : "Create Task";
+  if (!task) return;
+
+  for (const name of ["title", "description", "due_date", "duration", "importance"]) {
+    newTaskForm.elements.namedItem(name).value = task[name] ?? "";
+  }
 }
 
 function getPage(hash) {
   if (hash === "#overview") return overviewPage;
-  if (hash === "#new-task") return newTaskPage;
+  if (hash === "#new-task" || /^#task\/[1-9]\d*\/edit$/.test(hash)) return newTaskPage;
   if (/^#task\/[1-9]\d*$/.test(hash)) return detailPage;
   return tasksPage;
 }
@@ -219,13 +346,17 @@ function showPage(focusHeading = false) {
     section.hidden = section !== page;
   }
 
-  const activePage = page === detailPage ? tasksPage : page;
+  const activePage = page === detailPage || (page === newTaskPage && window.location.hash !== "#new-task")
+    ? tasksPage
+    : page;
   for (const link of navLinks) {
     if (getPage(link.hash) === activePage) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
 
   if (page === detailPage) renderTaskDetail();
+  if (page === newTaskPage) renderTaskEditor();
+  else editorRoute = null;
   const heading = page.querySelector("h1");
   document.title = `${heading.textContent} | Smart To-Do Assistant`;
   if (focusHeading) heading.focus({ preventScroll: true });
@@ -244,8 +375,9 @@ for (const button of statusButtons) {
 window.addEventListener("hashchange", (event) => {
   if (window.location.hash === "#new-task") {
     const previousHash = new URL(event.oldURL).hash;
-    cancelNewTask.href = getPage(previousHash) === tasksPage ? "#tasks" : previousHash;
+    newTaskReturnHash = getPage(previousHash) === newTaskPage || !previousHash ? "#tasks" : previousHash;
   }
+  detailFeedback.textContent = "";
   window.scrollTo(0, 0);
   showPage(true);
 });
@@ -270,17 +402,20 @@ generateStepsButton.addEventListener("click", async () => {
   }
 });
 
-createTaskButton.disabled = !isTaskPreview;
 document.querySelector("#create-task-note").textContent = isTaskPreview
-  ? "Preview only. New tasks last until you reload this page."
-  : "Task creation will be available once saving is connected.";
+  ? "Preview changes last until you reload this page."
+  : "";
 const newTaskTitle = newTaskForm.elements.namedItem("title");
 newTaskTitle.addEventListener("input", () => newTaskTitle.setCustomValidity(""));
 cancelNewTask.addEventListener("click", () => newTaskForm.reset());
 
-newTaskForm.addEventListener("submit", (event) => {
+newTaskForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!isTaskPreview) return;
+  if (savingTask || loadingTasks || newTaskForm.hidden) return;
+  const originHash = window.location.hash;
+  const editId = originHash.endsWith("/edit") ? Number(originHash.split("/")[1]) : null;
+  const current = allTasks?.find((task) => task.task_id === editId);
+  if (editId !== null && !current) return;
   const fields = new FormData(newTaskForm);
   const title = String(fields.get("title")).trim();
   if (!title) {
@@ -288,25 +423,46 @@ newTaskForm.addEventListener("submit", (event) => {
     newTaskTitle.reportValidity();
     return;
   }
-  const task = createPreviewTask({
+  const values = {
     title,
-    description: String(fields.get("description")).trim(),
+    description: String(fields.get("description")).trim() || null,
     due_date: fields.get("due_date") || null,
     duration: fields.get("duration") ? Number(fields.get("duration")) : null,
     importance: Number(fields.get("importance")),
-  });
-  if (allTasks) {
-    allTasks = getPreviewTasks();
-    updateStatusCounts();
-    renderFilteredTasks();
+  };
+  const changes = current
+    ? Object.fromEntries(Object.entries(values).filter(([name, value]) => (current[name] ?? null) !== value))
+    : values;
+  if (current && Object.keys(changes).length === 0) {
+    window.location.hash = `#task/${editId}`;
+    return;
   }
-  newTaskForm.reset();
-  window.location.hash = `#task/${task.task_id}`;
+
+  savingTask = true;
+  syncTaskControls();
+  editorFeedback.textContent = "Saving…";
+  try {
+    const saved = current ? await updateTask(editId, changes) : await createTask(values);
+    if (current && ("title" in changes || "description" in changes)) breakdowns.delete(editId);
+    applyTaskChange(saved.task_id, saved);
+    await loadTasks();
+    if (window.location.hash === originHash) {
+      window.location.hash = `#task/${saved.task_id}`;
+    }
+  } catch (error) {
+    if (window.location.hash === originHash) editorFeedback.textContent = error.message;
+  } finally {
+    savingTask = false;
+    syncTaskControls();
+  }
 });
 
 showPage();
 
-refreshButton.addEventListener("click", loadTasks);
+refreshButton.addEventListener("click", () => {
+  listFeedback.textContent = "";
+  loadTasks();
+});
 retryButton.addEventListener("click", async () => {
   await loadTasks();
   if (document.activeElement === document.body) {
