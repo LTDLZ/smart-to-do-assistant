@@ -155,12 +155,7 @@
             </footer>
             <p class="task-message action-feedback" id="detail-action-feedback" role="status"></p>
           </div>
-          <div class="steps-card" aria-busy="false">
-            <h2>Suggested Steps</h2>
-            <ol id="suggested-steps" hidden></ol>
-            <p class="task-message" id="steps-message" role="status" hidden></p>
-            <button class="task-action primary-action" id="generate-steps" type="button">Generate Steps</button>
-          </div>
+          <div class="task-steps"></div>
         </div>
       </section>
 
@@ -195,12 +190,24 @@
                 <dd class="task-rating" data-field="importance"></dd>
               </div>
             </dl>
+            <div class="task-steps"></div>
             <footer class="task-footer">
               <a class="task-action edit-task-link" href="#tasks">Edit</a>
               <button class="status-action" type="button" disabled></button>
             </footer>
           </div>
         </article>
+      </template>
+      <template id="task-steps-template">
+        <section class="steps-card" aria-busy="false">
+          <h3>Suggested Steps</h3>
+          <ol hidden></ol>
+          <p class="task-message" role="status"></p>
+          <div class="steps-actions">
+            <button class="task-action primary-action generate-steps" type="button">Generate Steps</button>
+            <button class="task-action save-steps" type="button" hidden disabled>Save Steps</button>
+          </div>
+        </section>
       </template>
     </main>
     <dialog class="delete-dialog" id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">

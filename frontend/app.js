@@ -23,10 +23,7 @@ const detailMessage = document.querySelector("#detail-message");
 const detailFeedback = document.querySelector("#detail-action-feedback");
 const deleteDialog = document.querySelector("#delete-dialog");
 const deleteDescription = document.querySelector("#delete-description");
-const stepsCard = document.querySelector(".steps-card");
-const stepsList = document.querySelector("#suggested-steps");
-const stepsMessage = document.querySelector("#steps-message");
-const generateStepsButton = document.querySelector("#generate-steps");
+const stepsTemplate = document.querySelector("#task-steps-template");
 const navLinks = document.querySelectorAll(".bottom-nav a");
 const breakdowns = new Map();
 let allTasks = null;
@@ -136,6 +133,7 @@ function renderTask(task, index) {
   dot.title = urgencyLabel;
 
   renderTaskActions(card, task, listFeedback);
+  mountSteps(card.querySelector(".task-steps"), task);
 
   const detailsId = `task-details-${index}`;
   card.querySelector(".task-body").id = detailsId;
@@ -282,9 +280,51 @@ deleteDialog.addEventListener("close", async () => {
   }
 });
 
-function renderSteps(taskId) {
-  const state = breakdowns.get(taskId);
+function previewStepsKey(task) {
+  return "smart-to-do-assistant:steps:" + JSON.stringify([task.task_id, task.title, task.description ?? null]);
+}
+
+function mountSteps(host, task) {
+  const taskId = task.task_id;
+  if (isTaskPreview && !breakdowns.has(taskId)) {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(previewStepsKey(task)));
+      if (Array.isArray(saved) && saved.length && saved.every((step) => typeof step === "string" && step.trim())) {
+        breakdowns.set(taskId, { steps: saved, saved: true });
+      }
+    } catch {
+      // Preview generation still works when browser storage is unavailable.
+    }
+  }
+
+  const panel = stepsTemplate.content.firstElementChild.cloneNode(true);
+  panel.dataset.taskId = taskId;
+  panel.querySelector(".generate-steps").addEventListener("click", () => generateSteps(task));
+  panel.querySelector(".save-steps").addEventListener("click", () => {
+    const state = breakdowns.get(taskId);
+    if (!isTaskPreview || !state?.steps.length || state.loading || state.saved) return;
+    try {
+      window.localStorage.setItem(previewStepsKey(task), JSON.stringify(state.steps));
+      state.saved = true;
+      state.saveFailed = false;
+    } catch {
+      state.saveFailed = true;
+    }
+    renderTaskStepPanels(taskId);
+  });
+  host.replaceChildren(panel);
+  renderSteps(panel, breakdowns.get(taskId));
+}
+
+function renderTaskStepPanels(taskId) {
+  for (const panel of document.querySelectorAll(`.steps-card[data-task-id="${taskId}"]`)) {
+    renderSteps(panel, breakdowns.get(taskId));
+  }
+}
+
+function renderSteps(panel, state) {
   const steps = state?.steps ?? [];
+  const stepsList = panel.querySelector("ol");
   const items = steps.map((step) => {
     const item = document.createElement("li");
     item.textContent = step;
@@ -296,12 +336,17 @@ function renderSteps(taskId) {
   let message = "";
   if (state?.loading) message = "Generating steps…";
   else if (state?.failed) message = "Couldn’t generate steps. Try again.";
-  else if (isTaskPreview && steps.length) message = "Sample steps for this preview.";
-  stepsMessage.textContent = message;
-  stepsMessage.hidden = !message;
-  stepsCard.setAttribute("aria-busy", String(Boolean(state?.loading)));
+  else if (state?.saveFailed) message = "Couldn’t save steps in this browser. Try again.";
+  else if (state?.saved) message = "Saved in this browser.";
+  else if (isTaskPreview && steps.length) message = "Sample steps ready to save.";
+  panel.querySelector(".task-message").textContent = message;
+  panel.setAttribute("aria-busy", String(Boolean(state?.loading)));
+  const generateStepsButton = panel.querySelector(".generate-steps");
   generateStepsButton.disabled = Boolean(state?.loading);
   generateStepsButton.textContent = state?.failed ? "Try Again" : "Generate Steps";
+  const saveStepsButton = panel.querySelector(".save-steps");
+  saveStepsButton.hidden = !isTaskPreview;
+  saveStepsButton.disabled = !steps.length || Boolean(state?.loading || state?.saved);
 }
 
 function renderTaskDetail() {
@@ -311,6 +356,7 @@ function renderTaskDetail() {
   detailMessage.hidden = Boolean(detailTask);
 
   if (!detailTask) {
+    detailContent.querySelector(".task-steps").replaceChildren();
     detailHeading.textContent = "Task Details";
     detailMessage.textContent = allTasks
       ? "Task not found."
@@ -320,7 +366,7 @@ function renderTaskDetail() {
 
   renderTaskFields(detailPage, detailTask);
   renderTaskActions(detailContent, detailTask, detailFeedback);
-  renderSteps(taskId);
+  mountSteps(detailContent.querySelector(".task-steps"), detailTask);
 }
 
 function renderTaskEditor() {
@@ -399,25 +445,24 @@ window.addEventListener("hashchange", () => {
   showPage(true);
 });
 
-generateStepsButton.addEventListener("click", async () => {
-  if (!detailTask) return;
-  const task = detailTask;
+async function generateSteps(task) {
   const taskId = task.task_id;
   const previous = breakdowns.get(taskId);
   if (previous?.loading) return;
 
-  const state = { loading: true, steps: previous?.steps ?? [] };
+  const state = { loading: true, steps: previous?.steps ?? [], saved: previous?.saved };
   breakdowns.set(taskId, state);
-  renderSteps(taskId);
+  renderTaskStepPanels(taskId);
   try {
     state.steps = await getTaskSteps(task);
+    state.saved = false;
   } catch {
     state.failed = true;
   } finally {
     state.loading = false;
-    if (!detailPage.hidden && detailTask?.task_id === taskId) renderSteps(taskId);
+    renderTaskStepPanels(taskId);
   }
-});
+}
 
 const newTaskTitle = newTaskForm.elements.namedItem("title");
 newTaskTitle.addEventListener("input", () => newTaskTitle.setCustomValidity(""));
