@@ -25,7 +25,7 @@ const db = new sqlite3.Database(dbPath, (err) => {
 
 // Initialize the database
 db.serialize(() => {
-  db.exec(schema, (err) => {
+  db.exec("PRAGMA foreign_keys = ON;\n" + schema, (err) => {
     if (err) {
       console.error("Table creation error:", err.message);
     } else {
