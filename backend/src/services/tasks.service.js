@@ -7,6 +7,7 @@ import {
   IMPORTANCE_MIN,
   TASK_STATUSES,
   TASKS_TABLE,
+  TASK_STEPS_TABLE,
   URGENCY_BUCKETS,
   URGENCY_LOWEST,
 } from '../utils/constants.js';
@@ -325,6 +326,17 @@ export function saveTaskSteps(taskId, input) {
   return withWriteLock(async () => {
     const saved = await taskRepository.saveTaskSteps(taskId, steps);
     return saved === null ? null : { task_id: taskId, steps: saved };
+  });
+}
+
+/** Remove all saved steps for a task. Returns false when the task does not exist. */
+export function deleteTaskSteps(taskId) {
+  return withWriteLock(async () => {
+    const task = await taskRepository.getTaskById(taskId);
+    if (!task) return false;
+
+    await run(`DELETE FROM ${TASK_STEPS_TABLE} WHERE task_id = ?`, [taskId]);
+    return true;
   });
 }
 

@@ -8,6 +8,7 @@ export const IMPORTANCE_MAX = 5;
 export const DEFAULT_IMPORTANCE = 3;
 
 export const TASKS_TABLE = 'tasks';
+export const TASK_STEPS_TABLE = 'task_steps';
 
 /** How many steps an AI breakdown must contain. */
 export const MIN_BREAKDOWN_STEPS = 3;

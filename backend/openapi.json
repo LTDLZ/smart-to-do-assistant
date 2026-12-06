@@ -277,6 +277,17 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "404": { "$ref": "#/components/responses/NotFound" }
         }
+      },
+      "delete": {
+        "tags": ["Tasks"],
+        "summary": "Clear steps",
+        "description": "Removes all saved steps for the task. Succeeds even when nothing was saved.",
+        "operationId": "deleteTaskSteps",
+        "responses": {
+          "204": { "description": "Steps cleared" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
       }
     },
     "/api/load-sample-data": {

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   createTask,
   deleteTask,
+  deleteTaskSteps,
   getTaskById,
   getTaskSteps,
   listTasks,
@@ -84,6 +85,17 @@ const replaceSteps = async (req, res, next) => {
 
 router.post('/:taskID/steps', replaceSteps);
 router.put('/:taskID/steps', replaceSteps);
+
+/** DELETE /api/tasks/:taskID/steps - clear the saved steps. */
+router.delete('/:taskID/steps', async (req, res, next) => {
+  try {
+    const removed = await deleteTaskSteps(parseTaskId(req.params.taskID));
+    if (!removed) return res.status(404).json({ error: 'Task not found' });
+    res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+});
 
 /** GET /api/tasks/:taskID - one task. */
 router.get('/:taskID', async (req, res, next) => {

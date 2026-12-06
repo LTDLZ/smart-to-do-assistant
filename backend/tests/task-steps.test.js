@@ -87,3 +87,32 @@ test('steps endpoints reject a non-numeric task id', async () => {
   assert.equal((await api(srv.base, '/api/tasks/abc/steps')).status, 400);
   assert.equal((await api(srv.base, '/api/tasks/abc/steps', json('POST', { steps: ['x'] }))).status, 400);
 });
+
+test('DELETE /api/tasks/:id/steps clears the saved steps', async () => {
+  await seed();
+
+  await api(srv.base, '/api/tasks/1/steps', json('POST', { steps: ['A', 'B'] }));
+
+  const removed = await api(srv.base, '/api/tasks/1/steps', { method: 'DELETE' });
+  assert.equal(removed.status, 204);
+
+  const get = await api(srv.base, '/api/tasks/1/steps');
+  assert.deepEqual(get.body, { task_id: 1, steps: [] });
+});
+
+test('DELETE /api/tasks/:id/steps succeeds when nothing was saved', async () => {
+  await seed();
+
+  const removed = await api(srv.base, '/api/tasks/1/steps', { method: 'DELETE' });
+  assert.equal(removed.status, 204);
+});
+
+test('DELETE /api/tasks/:id/steps returns 404 for an unknown task', async () => {
+  await seed();
+
+  assert.equal((await api(srv.base, '/api/tasks/999999/steps', { method: 'DELETE' })).status, 404);
+});
+
+test('DELETE /api/tasks/:id/steps rejects a non-numeric id', async () => {
+  assert.equal((await api(srv.base, '/api/tasks/abc/steps', { method: 'DELETE' })).status, 400);
+});

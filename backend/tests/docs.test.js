@@ -14,7 +14,7 @@ const ROUTES = {
   '/api/tasks/completed': ['get'],
   '/api/tasks/{taskID}': ['get', 'put', 'patch', 'delete'],
   '/api/tasks/{taskID}/breakdown': ['post'],
-  '/api/tasks/{taskID}/steps': ['get', 'post', 'put'],
+  '/api/tasks/{taskID}/steps': ['get', 'post', 'put', 'delete'],
   '/api/load-sample-data': ['get'],
 };
 
