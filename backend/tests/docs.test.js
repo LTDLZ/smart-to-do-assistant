@@ -24,6 +24,7 @@ test('the spec documents every route the app exposes', async () => {
     '/api/tasks/completed',
     '/api/tasks/{taskID}',
     '/api/tasks/{taskID}/breakdown',
+    '/api/tasks/{taskID}/steps',
     '/api/load-sample-data',
   ];
 

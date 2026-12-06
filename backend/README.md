@@ -72,6 +72,9 @@ smart-to-do-assistant/
 | PATCH | `/api/tasks/:id` | update some fields |
 | DELETE | `/api/tasks/:id` | delete a task |
 | POST | `/api/tasks/:id/breakdown` | AI steps for a task |
+| GET | `/api/tasks/:id/steps` | saved steps for a task |
+| POST | `/api/tasks/:id/steps` | save steps (replaces existing) |
+| PUT | `/api/tasks/:id/steps` | save steps (replaces existing) |
 | GET | `/api/load-sample-data` | load the dataset |
 
 ### GET /api/health
