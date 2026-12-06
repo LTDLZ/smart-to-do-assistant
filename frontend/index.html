@@ -124,7 +124,7 @@
       </section>
 
       <section id="detail-page" class="subpage" aria-labelledby="detail-heading" hidden>
-        <a class="back-link" href="#tasks">Task List</a>
+        <a class="back-link detail-back-link" href="#tasks">Task List</a>
         <h1 id="detail-heading" data-field="title" tabindex="-1">Task Details</h1>
         <p class="task-message" id="detail-message" role="status" hidden></p>
         <div id="detail-content" hidden>
@@ -167,34 +167,38 @@
             <button class="status-action quick-status-action" type="button" disabled></button>
             <button class="task-toggle" type="button" aria-expanded="false"></button>
           </header>
-          <div class="task-body" hidden>
-            <div class="task-overview">
-              <span class="task-status" data-field="status"></span>
-              <p class="task-description" data-field="description"></p>
+          <div class="task-body" inert>
+            <div class="task-body-clip">
+              <div class="task-body-content">
+                <div class="task-overview">
+                  <span class="task-status" data-field="status"></span>
+                  <p class="task-description" data-field="description"></p>
+                </div>
+                <dl class="task-details">
+                  <div>
+                    <dt>Due date</dt>
+                    <dd data-field="due"></dd>
+                  </div>
+                  <div>
+                    <dt>Estimated time</dt>
+                    <dd data-field="duration"></dd>
+                  </div>
+                  <div>
+                    <dt>Urgency</dt>
+                    <dd class="task-rating" data-field="urgency"></dd>
+                  </div>
+                  <div>
+                    <dt>Importance</dt>
+                    <dd class="task-rating" data-field="importance"></dd>
+                  </div>
+                </dl>
+                <div class="task-steps"></div>
+                <footer class="task-footer">
+                  <a class="task-action edit-task-link" href="#tasks">Edit</a>
+                  <button class="status-action" type="button" disabled></button>
+                </footer>
+              </div>
             </div>
-            <dl class="task-details">
-              <div>
-                <dt>Due date</dt>
-                <dd data-field="due"></dd>
-              </div>
-              <div>
-                <dt>Estimated time</dt>
-                <dd data-field="duration"></dd>
-              </div>
-              <div>
-                <dt>Urgency</dt>
-                <dd class="task-rating" data-field="urgency"></dd>
-              </div>
-              <div>
-                <dt>Importance</dt>
-                <dd class="task-rating" data-field="importance"></dd>
-              </div>
-            </dl>
-            <div class="task-steps"></div>
-            <footer class="task-footer">
-              <a class="task-action edit-task-link" href="#tasks">Edit</a>
-              <button class="status-action" type="button" disabled></button>
-            </footer>
           </div>
         </article>
       </template>

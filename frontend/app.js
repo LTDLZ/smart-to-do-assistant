@@ -24,7 +24,7 @@ const detailFeedback = document.querySelector("#detail-action-feedback");
 const deleteDialog = document.querySelector("#delete-dialog");
 const deleteDescription = document.querySelector("#delete-description");
 const stepsTemplate = document.querySelector("#task-steps-template");
-const navLinks = document.querySelectorAll(".bottom-nav a");
+const navLinks = [...document.querySelectorAll(".bottom-nav a")];
 const breakdowns = new Map();
 let allTasks = null;
 let detailTask = null;
@@ -32,6 +32,7 @@ let loadingTasks = false;
 let savingTask = false;
 let editorRoute = null;
 let pendingDelete = null;
+let pageTransition = null;
 const taskActions = new Map([
   ["Pending", { label: "Start", nextStatus: "In Progress" }],
   ["In Progress", { label: "Done", nextStatus: "Completed" }],
@@ -63,9 +64,11 @@ function renderRating(container, level) {
 
 function setCardExpanded(card, expanded) {
   const toggle = card.querySelector(".task-toggle");
+  const body = card.querySelector(".task-body");
   const title = card.querySelector(".task-title").textContent;
+  if (!expanded && body.contains(document.activeElement)) toggle.focus({ preventScroll: true });
   card.classList.toggle("is-expanded", expanded);
-  card.querySelector(".task-body").hidden = !expanded;
+  body.inert = !expanded;
   card.querySelector(".quick-status-action").hidden = expanded;
   toggle.setAttribute("aria-expanded", String(expanded));
   toggle.setAttribute("aria-label", `${expanded ? "Collapse" : "Expand"} ${title}`);
@@ -455,6 +458,7 @@ function getPage(hash) {
 
 function showPage(focusHeading = false) {
   const page = getPage(window.location.hash);
+  const entering = focusHeading && page.hidden;
   for (const section of [tasksPage, overviewPage, newTaskPage, detailPage]) {
     section.hidden = section !== page;
   }
@@ -462,8 +466,10 @@ function showPage(focusHeading = false) {
   const activePage = page === detailPage || (page === newTaskPage && window.location.hash !== "#new-task")
     ? tasksPage
     : page;
-  for (const link of navLinks) {
-    if (getPage(link.hash) === activePage) link.setAttribute("aria-current", "page");
+  const previousTab = navLinks.findIndex((link) => link.hasAttribute("aria-current"));
+  const activeTab = navLinks.findIndex((link) => getPage(link.hash) === activePage);
+  for (const [index, link] of navLinks.entries()) {
+    if (index === activeTab) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
 
@@ -475,6 +481,20 @@ function showPage(focusHeading = false) {
   const heading = page.querySelector("h1");
   document.title = `${heading.textContent} | Smart To-Do Assistant`;
   if (focusHeading) heading.focus({ preventScroll: true });
+  if (entering && page.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    pageTransition?.cancel();
+    const direction = Math.sign(activeTab - previousTab);
+    const keyframes = direction
+      ? [
+          { transform: `translateX(calc(${direction} * min(28vw, 112px)))`, opacity: 0.82 },
+          { transform: "translateX(0)", opacity: 1 },
+        ]
+      : [{ opacity: 0.76 }, { opacity: 1 }];
+    pageTransition = page.animate(keyframes, {
+      duration: direction ? 220 : 150,
+      easing: "cubic-bezier(0.2, 0.7, 0.3, 1)",
+    });
+  }
 }
 
 for (const button of statusButtons) {

@@ -60,8 +60,19 @@ function createTaskOverview(page) {
 
     const list = document.createElement(metric ? "ol" : "ul");
     list.className = "overview-task-links";
-    for (const task of tasks) {
+    if (metric) {
+      list.classList.add("overview-ranked-tasks");
+      list.setAttribute("role", "list");
+    }
+    for (const [index, task] of tasks.entries()) {
       const item = document.createElement("li");
+      if (metric) {
+        const rank = document.createElement("span");
+        rank.className = "overview-rank";
+        rank.setAttribute("aria-hidden", "true");
+        rank.textContent = index + 1;
+        item.append(rank);
+      }
       const link = document.createElement("a");
       link.href = `#task/${task.task_id}`;
       link.textContent = task.title;
