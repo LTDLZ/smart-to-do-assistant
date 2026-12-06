@@ -157,11 +157,28 @@ async function getTaskSteps(task) {
     throw new Error(`Task breakdown request failed with HTTP ${response.status}`);
   }
 
-  const result = await response.json();
-  if (result?.task_id !== task.task_id || !Array.isArray(result.steps)
-    || result.steps.length === 0
+  const steps = readTaskSteps(task.task_id, await response.json());
+  if (steps.length === 0) throw new TypeError("Expected generated steps for this task");
+  return steps;
+}
+
+function readTaskSteps(taskId, result) {
+  if (result?.task_id !== taskId || !Array.isArray(result.steps)
     || !result.steps.every((step) => typeof step === "string" && step.trim())) {
     throw new TypeError("Expected a list of steps for this task");
   }
   return result.steps;
+}
+
+async function getSavedTaskSteps(taskId) {
+  const response = await fetch(`/api/tasks/${taskId}/steps`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Saved steps request failed with HTTP ${response.status}`);
+  return readTaskSteps(taskId, await response.json());
+}
+
+async function saveTaskSteps(taskId, steps) {
+  const result = await sendTaskWrite(`/api/tasks/${taskId}/steps`, "PUT", { steps });
+  const saved = readTaskSteps(taskId, result);
+  if (saved.length === 0) throw new TypeError("Expected saved steps for this task");
+  return saved;
 }

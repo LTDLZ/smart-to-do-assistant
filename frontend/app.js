@@ -144,6 +144,7 @@ function renderTask(task, index) {
     const current = taskList.querySelector(".is-expanded");
     if (current && current !== card) setCardExpanded(current, false);
     setCardExpanded(card, !expanded);
+    if (!expanded) loadSavedSteps(task.task_id);
   });
   setCardExpanded(card, index === 0);
   return card;
@@ -161,6 +162,7 @@ function renderFilteredTasks() {
 
   const visible = allTasks.filter((task) => selectedStatuses.has(task.status));
   taskList.replaceChildren(...visible.map(renderTask));
+  if (!tasksPage.hidden) loadExpandedCardSteps();
 
   if (!retryButton.hidden) return;
   if (selectedStatuses.size === 0) {
@@ -284,6 +286,32 @@ function previewStepsKey(task) {
   return "smart-to-do-assistant:steps:" + JSON.stringify([task.task_id, task.title, task.description ?? null]);
 }
 
+function loadExpandedCardSteps() {
+  const panel = taskList.querySelector(".is-expanded .steps-card");
+  if (panel) loadSavedSteps(Number(panel.dataset.taskId));
+}
+
+async function loadSavedSteps(taskId) {
+  if (isTaskPreview) return;
+  const state = breakdowns.get(taskId) ?? { steps: [] };
+  if (state.loaded || state.busy) return;
+
+  state.busy = "reading";
+  state.error = null;
+  breakdowns.set(taskId, state);
+  renderTaskStepPanels(taskId);
+  try {
+    state.steps = await getSavedTaskSteps(taskId);
+    state.loaded = true;
+    state.saved = state.steps.length > 0;
+  } catch {
+    state.error = "read";
+  } finally {
+    state.busy = null;
+    renderTaskStepPanels(taskId);
+  }
+}
+
 function mountSteps(host, task) {
   const taskId = task.task_id;
   if (isTaskPreview && !breakdowns.has(taskId)) {
@@ -299,21 +327,36 @@ function mountSteps(host, task) {
 
   const panel = stepsTemplate.content.firstElementChild.cloneNode(true);
   panel.dataset.taskId = taskId;
-  panel.querySelector(".generate-steps").addEventListener("click", () => generateSteps(task));
-  panel.querySelector(".save-steps").addEventListener("click", () => {
-    const state = breakdowns.get(taskId);
-    if (!isTaskPreview || !state?.steps.length || state.loading || state.saved) return;
-    try {
-      window.localStorage.setItem(previewStepsKey(task), JSON.stringify(state.steps));
-      state.saved = true;
-      state.saveFailed = false;
-    } catch {
-      state.saveFailed = true;
-    }
-    renderTaskStepPanels(taskId);
+  panel.querySelector(".generate-steps").addEventListener("click", () => {
+    if (breakdowns.get(taskId)?.error === "read") loadSavedSteps(taskId);
+    else generateSteps(task);
   });
+  panel.querySelector(".save-steps").addEventListener("click", () => saveBreakdown(task));
   host.replaceChildren(panel);
   renderSteps(panel, breakdowns.get(taskId));
+}
+
+async function saveBreakdown(task) {
+  const taskId = task.task_id;
+  const state = breakdowns.get(taskId);
+  if (!state?.steps.length || state.busy || state.saved) return;
+
+  state.busy = "saving";
+  state.error = null;
+  renderTaskStepPanels(taskId);
+  try {
+    if (isTaskPreview) {
+      window.localStorage.setItem(previewStepsKey(task), JSON.stringify(state.steps));
+    } else {
+      state.steps = await saveTaskSteps(taskId, state.steps);
+    }
+    state.saved = true;
+  } catch {
+    state.error = "save";
+  } finally {
+    state.busy = null;
+    renderTaskStepPanels(taskId);
+  }
 }
 
 function renderTaskStepPanels(taskId) {
@@ -334,19 +377,22 @@ function renderSteps(panel, state) {
   stepsList.hidden = steps.length === 0;
 
   let message = "";
-  if (state?.loading) message = "Generating steps…";
-  else if (state?.failed) message = "Couldn’t generate steps. Try again.";
-  else if (state?.saveFailed) message = "Couldn’t save steps in this browser. Try again.";
-  else if (state?.saved) message = "Saved in this browser.";
-  else if (isTaskPreview && steps.length) message = "Sample steps ready to save.";
+  if (state?.busy === "reading") message = "Loading saved steps…";
+  else if (state?.busy === "generating") message = "Generating steps…";
+  else if (state?.busy === "saving") message = "Saving steps…";
+  else if (state?.error === "read") message = "Couldn’t load saved steps. Try again.";
+  else if (state?.error === "generate") message = "Couldn’t generate steps. Try again.";
+  else if (state?.error === "save") message = "Couldn’t save steps. Try again.";
+  else if (state?.saved) message = isTaskPreview ? "Saved in this browser." : "Steps saved.";
+  else if (steps.length) message = isTaskPreview ? "Sample steps ready to save." : "Unsaved steps.";
   panel.querySelector(".task-message").textContent = message;
-  panel.setAttribute("aria-busy", String(Boolean(state?.loading)));
+  panel.setAttribute("aria-busy", String(Boolean(state?.busy)));
   const generateStepsButton = panel.querySelector(".generate-steps");
-  generateStepsButton.disabled = Boolean(state?.loading);
-  generateStepsButton.textContent = state?.failed ? "Try Again" : "Generate Steps";
+  generateStepsButton.disabled = Boolean(state?.busy);
+  generateStepsButton.textContent = ["read", "generate"].includes(state?.error) ? "Try Again" : "Generate Steps";
   const saveStepsButton = panel.querySelector(".save-steps");
-  saveStepsButton.hidden = !isTaskPreview;
-  saveStepsButton.disabled = !steps.length || Boolean(state?.loading || state?.saved);
+  saveStepsButton.hidden = false;
+  saveStepsButton.disabled = !steps.length || Boolean(state?.busy || state?.saved);
 }
 
 function renderTaskDetail() {
@@ -367,6 +413,7 @@ function renderTaskDetail() {
   renderTaskFields(detailPage, detailTask);
   renderTaskActions(detailContent, detailTask, detailFeedback);
   mountSteps(detailContent.querySelector(".task-steps"), detailTask);
+  loadSavedSteps(taskId);
 }
 
 function renderTaskEditor() {
@@ -420,6 +467,7 @@ function showPage(focusHeading = false) {
     else link.removeAttribute("aria-current");
   }
 
+  if (page === tasksPage) loadExpandedCardSteps();
   if (page === detailPage) renderTaskDetail();
   if (page === overviewPage) renderTaskOverview(allTasks, !retryButton.hidden);
   if (page === newTaskPage) renderTaskEditor();
@@ -447,19 +495,20 @@ window.addEventListener("hashchange", () => {
 
 async function generateSteps(task) {
   const taskId = task.task_id;
-  const previous = breakdowns.get(taskId);
-  if (previous?.loading) return;
+  const state = breakdowns.get(taskId) ?? { steps: [] };
+  if (state.busy || (!isTaskPreview && !state.loaded)) return;
 
-  const state = { loading: true, steps: previous?.steps ?? [], saved: previous?.saved };
+  state.busy = "generating";
+  state.error = null;
   breakdowns.set(taskId, state);
   renderTaskStepPanels(taskId);
   try {
     state.steps = await getTaskSteps(task);
     state.saved = false;
   } catch {
-    state.failed = true;
+    state.error = "generate";
   } finally {
-    state.loading = false;
+    state.busy = null;
     renderTaskStepPanels(taskId);
   }
 }
@@ -540,6 +589,11 @@ showInitialPage();
 
 refreshButton.addEventListener("click", () => {
   listFeedback.textContent = "";
+  if (!isTaskPreview) {
+    for (const [taskId, state] of breakdowns) {
+      if (!state.busy && (state.saved || !state.steps.length)) breakdowns.delete(taskId);
+    }
+  }
   loadTasks();
 });
 retryButton.addEventListener("click", async () => {
