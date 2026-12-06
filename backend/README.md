@@ -156,6 +156,23 @@ curl.exe -X POST "http://localhost:3000/api/tasks/1/breakdown"
 { "task_id": 1, "steps": ["Draft the outline", "Fill in the budget", "Send for review"] }
 ```
 
+### GET, POST, PUT /api/tasks/:id/steps
+
+Steps saved for a task. `POST` and `PUT` do the same thing: they replace whatever
+was saved before.
+
+```bash
+curl.exe "http://localhost:3000/api/tasks/1/steps"
+curl.exe -X POST "http://localhost:3000/api/tasks/1/steps" -H "Content-Type: application/json" -d "{\"steps\":[\"Draft the outline\",\"Write the body\",\"Proofread\"]}"
+```
+
+```json
+{ "task_id": 1, "steps": ["Draft the outline", "Write the body", "Proofread"] }
+```
+
+With nothing saved, `steps` is `[]`. A missing task returns 404, and an empty or
+blank step list returns 400.
+
 ### GET /api/load-sample-data
 
 Reads `data/checkpoint2-tasks.csv` and loads it. `mode=replace` (default) clears

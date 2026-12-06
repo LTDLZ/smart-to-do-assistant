@@ -10,3 +10,9 @@ test('GET /api/health returns 200 and status ok', async () => {
   assert.equal(res.status, 200);
   assert.deepEqual(res.body, { status: 'ok' });
 });
+
+test('an unknown route returns a JSON 404', async () => {
+  const res = await api(srv.base, '/api/does-not-exist');
+  assert.equal(res.status, 404);
+  assert.equal(typeof res.body.error, 'string');
+});
