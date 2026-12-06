@@ -235,9 +235,18 @@ cd backend
 npm test
 ```
 
-One file per endpoint in `tests/`, run against a throwaway database, so they never
-touch `backend/database/tasks.db`. The `test-*.cjs` files in `backend/` are
-Elina's database-layer tests; `test-dataset.cjs` reads task JSON on stdin.
+One file per endpoint in `tests/`, run against a **real SQLite database** — a
+throwaway file per test file, opened with the same `sqlite3` driver and the same
+`schema.sql` as the app. Nothing is mocked: the tests start the Express app,
+call it over HTTP, and the data really goes to disk. They use a temp file so your
+`backend/database/tasks.db` is never touched.
+
+`tests/database.test.js` asserts that directly: the file exists, has the real
+schema (`tasks` + `task_steps`), and rows written over HTTP are readable back
+from the table.
+
+The `test-*.cjs` files in `backend/` are Elina's database-layer tests;
+`test-dataset.cjs` reads task JSON on stdin.
 
 ## CSV format
 
