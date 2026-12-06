@@ -41,6 +41,7 @@ const sampleTasks = [
   duration: null,
   status: "Pending",
 }));
+let nextPreviewTaskId = sampleTasks.at(-1).task_id + 1;
 
 function previewUrgencyFor(dueDate, today) {
   if (!dueDate) return 1;
@@ -89,14 +90,47 @@ async function getTasks() {
   return response.json();
 }
 
-function createPreviewTask(fields) {
-  const task = {
-    ...fields,
-    task_id: sampleTasks.at(-1).task_id + 1,
-    status: "Pending",
-  };
+async function sendTaskWrite(path, method, fields) {
+  const request = { method };
+  if (fields !== undefined) {
+    request.headers = { "Content-Type": "application/json" };
+    request.body = JSON.stringify(fields);
+  }
+
+  const response = await fetch(path, request);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const message = response.status < 500 && typeof body?.error === "string"
+      ? body.error
+      : `The server could not save the change (HTTP ${response.status}).`;
+    throw new Error(message);
+  }
+  if (response.status !== 204) return response.json();
+}
+
+async function createTask(fields) {
+  if (!isTaskPreview) return sendTaskWrite("/api/tasks", "POST", fields);
+
+  const task = { ...fields, task_id: nextPreviewTaskId++, status: "Pending" };
   sampleTasks.push(task);
-  return task;
+  return getPreviewTasks().find((item) => item.task_id === task.task_id);
+}
+
+async function updateTask(taskId, fields) {
+  if (!isTaskPreview) return sendTaskWrite(`/api/tasks/${taskId}`, "PATCH", fields);
+
+  const task = sampleTasks.find((item) => item.task_id === taskId);
+  if (!task) throw new Error("Task not found.");
+  Object.assign(task, fields);
+  return getPreviewTasks().find((item) => item.task_id === taskId);
+}
+
+async function deleteTask(taskId) {
+  if (!isTaskPreview) return sendTaskWrite(`/api/tasks/${taskId}`, "DELETE");
+
+  const index = sampleTasks.findIndex((task) => task.task_id === taskId);
+  if (index < 0) throw new Error("Task not found.");
+  sampleTasks.splice(index, 1);
 }
 
 async function getTaskSteps(task) {
@@ -123,11 +157,28 @@ async function getTaskSteps(task) {
     throw new Error(`Task breakdown request failed with HTTP ${response.status}`);
   }
 
-  const result = await response.json();
-  if (result?.task_id !== task.task_id || !Array.isArray(result.steps)
-    || result.steps.length === 0
+  const steps = readTaskSteps(task.task_id, await response.json());
+  if (steps.length === 0) throw new TypeError("Expected generated steps for this task");
+  return steps;
+}
+
+function readTaskSteps(taskId, result) {
+  if (result?.task_id !== taskId || !Array.isArray(result.steps)
     || !result.steps.every((step) => typeof step === "string" && step.trim())) {
     throw new TypeError("Expected a list of steps for this task");
   }
   return result.steps;
+}
+
+async function getSavedTaskSteps(taskId) {
+  const response = await fetch(`/api/tasks/${taskId}/steps`, { cache: "no-store" });
+  if (!response.ok) throw new Error(`Saved steps request failed with HTTP ${response.status}`);
+  return readTaskSteps(taskId, await response.json());
+}
+
+async function saveTaskSteps(taskId, steps) {
+  const result = await sendTaskWrite(`/api/tasks/${taskId}/steps`, "PUT", { steps });
+  const saved = readTaskSteps(taskId, result);
+  if (saved.length === 0) throw new TypeError("Expected saved steps for this task");
+  return saved;
 }
