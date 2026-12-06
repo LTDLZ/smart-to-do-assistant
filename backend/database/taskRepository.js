@@ -145,11 +145,105 @@ function updateTaskPartial(taskId, changes) {
   });
 }
 
+
+// Execute a database statement
+function runStatement(sql, params = []) {
+  return new Promise((resolve, reject) => {
+    db.run(sql, params, function (err) {
+      if (err) reject(err);
+      else resolve(this.changes);
+    });
+  });
+}
+
+// Save or replace all steps for an existing task
+async function saveTaskSteps(taskId, steps) {
+  if (!Number.isSafeInteger(taskId) || taskId <= 0) {
+    throw new Error("Invalid task ID");
+  }
+
+  if (!Array.isArray(steps) || steps.length === 0 ||
+      steps.some(step =>
+        typeof step !== "string" || !step.trim()
+      )) {
+    throw new Error("Invalid task steps");
+  }
+
+  const cleanedSteps = steps.map(step => step.trim());
+
+  await runStatement("BEGIN IMMEDIATE TRANSACTION");
+
+  try {
+    const task = await getTaskById(taskId);
+
+    if (!task) {
+      await runStatement("COMMIT");
+      return null;
+    }
+
+    await runStatement(
+      "DELETE FROM task_steps WHERE task_id = ?",
+      [taskId]
+    );
+
+    for (let i = 0; i < cleanedSteps.length; i++) {
+      await runStatement(
+        `INSERT INTO task_steps
+         (task_id, step_number, step_text)
+         VALUES (?, ?, ?)`,
+        [taskId, i + 1, cleanedSteps[i]]
+      );
+    }
+
+    await runStatement("COMMIT");
+
+    return cleanedSteps;
+
+  } catch (err) {
+    await runStatement("ROLLBACK");
+    throw err;
+  }
+}
+
+// Retrieve saved steps in their original order
+function getTaskSteps(taskId) {
+  if (!Number.isSafeInteger(taskId) || taskId <= 0) {
+    return Promise.reject(new Error("Invalid task ID"));
+  }
+
+  return new Promise((resolve, reject) => {
+    const sql = `
+      SELECT task_steps.step_text
+      FROM tasks
+      LEFT JOIN task_steps
+        ON tasks.task_id = task_steps.task_id
+      WHERE tasks.task_id = ?
+      ORDER BY task_steps.step_number
+    `;
+
+    db.all(sql, [taskId], (err, rows) => {
+      if (err) {
+        reject(err);
+      } else if (rows.length === 0) {
+        resolve(null);
+      } else {
+        resolve(
+          rows
+            .filter(row => row.step_text !== null)
+            .map(row => row.step_text)
+        );
+      }
+    });
+  });
+}
+
 module.exports = {
   addTask,
   getAllTasks,
   updateTask,
   deleteTask,
   getTaskById,
-  updateTaskPartial
+  updateTaskPartial,
+  saveTaskSteps,
+  getTaskSteps
 };
