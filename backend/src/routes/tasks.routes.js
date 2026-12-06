@@ -2,9 +2,12 @@ import { Router } from 'express';
 import {
   createTask,
   deleteTask,
+  deleteTaskSteps,
   getTaskById,
+  getTaskSteps,
   listTasks,
   replaceTask,
+  saveTaskSteps,
   updateTaskFields,
 } from '../services/tasks.service.js';
 import { breakdownTask } from '../services/ai.service.js';
@@ -53,6 +56,42 @@ router.post('/:taskID/breakdown', async (req, res, next) => {
     if (!task) return res.status(404).json({ error: 'Task not found' });
 
     res.json({ task_id: taskId, steps: await breakdownTask(task) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** GET /api/tasks/:taskID/steps - saved steps, an empty array when none. */
+router.get('/:taskID/steps', async (req, res, next) => {
+  try {
+    const result = await getTaskSteps(parseTaskId(req.params.taskID));
+    if (!result) return res.status(404).json({ error: 'Task not found' });
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** POST and PUT /api/tasks/:taskID/steps - replace the saved steps. */
+const replaceSteps = async (req, res, next) => {
+  try {
+    const result = await saveTaskSteps(parseTaskId(req.params.taskID), req.body ?? {});
+    if (!result) return res.status(404).json({ error: 'Task not found' });
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+router.post('/:taskID/steps', replaceSteps);
+router.put('/:taskID/steps', replaceSteps);
+
+/** DELETE /api/tasks/:taskID/steps - clear the saved steps. */
+router.delete('/:taskID/steps', async (req, res, next) => {
+  try {
+    const removed = await deleteTaskSteps(parseTaskId(req.params.taskID));
+    if (!removed) return res.status(404).json({ error: 'Task not found' });
+    res.status(204).end();
   } catch (error) {
     next(error);
   }

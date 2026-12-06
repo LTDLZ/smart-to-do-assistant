@@ -42,6 +42,10 @@ The backend is a Node.js and Express API backed by SQLite, served on
 | PATCH | `/api/tasks/:id` | Update selected fields |
 | DELETE | `/api/tasks/:id` | Delete a task |
 | POST | `/api/tasks/:id/breakdown` | AI-generated steps for a task |
+| GET | `/api/tasks/:id/steps` | Saved steps for a task |
+| POST | `/api/tasks/:id/steps` | Save steps (replaces existing) |
+| PUT | `/api/tasks/:id/steps` | Save steps (replaces existing) |
+| DELETE | `/api/tasks/:id/steps` | Clear saved steps |
 | GET | `/api/load-sample-data` | Load the sample dataset |
 
 Notes:

@@ -72,6 +72,10 @@ smart-to-do-assistant/
 | PATCH | `/api/tasks/:id` | update some fields |
 | DELETE | `/api/tasks/:id` | delete a task |
 | POST | `/api/tasks/:id/breakdown` | AI steps for a task |
+| GET | `/api/tasks/:id/steps` | saved steps for a task |
+| POST | `/api/tasks/:id/steps` | save steps (replaces existing) |
+| PUT | `/api/tasks/:id/steps` | save steps (replaces existing) |
+| DELETE | `/api/tasks/:id/steps` | clear saved steps |
 | GET | `/api/load-sample-data` | load the dataset |
 
 ### GET /api/health
@@ -153,6 +157,24 @@ curl.exe -X POST "http://localhost:3000/api/tasks/1/breakdown"
 { "task_id": 1, "steps": ["Draft the outline", "Fill in the budget", "Send for review"] }
 ```
 
+### GET, POST, PUT, DELETE /api/tasks/:id/steps
+
+Steps saved for a task. `POST` and `PUT` do the same thing: they replace whatever
+was saved before. `DELETE` clears them.
+
+```bash
+curl.exe "http://localhost:3000/api/tasks/1/steps"
+curl.exe -X POST "http://localhost:3000/api/tasks/1/steps" -H "Content-Type: application/json" -d "{\"steps\":[\"Draft the outline\",\"Write the body\",\"Proofread\"]}"
+curl.exe -X DELETE "http://localhost:3000/api/tasks/1/steps"
+```
+
+```json
+{ "task_id": 1, "steps": ["Draft the outline", "Write the body", "Proofread"] }
+```
+
+With nothing saved, `steps` is `[]`. A missing task returns 404, and an empty or
+blank step list returns 400. `DELETE` returns 204, even when nothing was saved.
+
 ### GET /api/load-sample-data
 
 Reads `data/checkpoint2-tasks.csv` and loads it. `mode=replace` (default) clears
@@ -213,9 +235,18 @@ cd backend
 npm test
 ```
 
-One file per endpoint in `tests/`, run against a throwaway database, so they never
-touch `backend/database/tasks.db`. The `test-*.cjs` files in `backend/` are
-Elina's database-layer tests; `test-dataset.cjs` reads task JSON on stdin.
+One file per endpoint in `tests/`, run against a **real SQLite database** — a
+throwaway file per test file, opened with the same `sqlite3` driver and the same
+`schema.sql` as the app. Nothing is mocked: the tests start the Express app,
+call it over HTTP, and the data really goes to disk. They use a temp file so your
+`backend/database/tasks.db` is never touched.
+
+`tests/database.test.js` asserts that directly: the file exists, has the real
+schema (`tasks` + `task_steps`), and rows written over HTTP are readable back
+from the table.
+
+The `test-*.cjs` files in `backend/` are Elina's database-layer tests;
+`test-dataset.cjs` reads task JSON on stdin.
 
 ## CSV format
 

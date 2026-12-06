@@ -219,6 +219,77 @@
         }
       }
     },
+    "/api/tasks/{taskID}/steps": {
+      "parameters": [
+        {
+          "name": "taskID",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "integer", "minimum": 1, "examples": [1] }
+        }
+      ],
+      "get": {
+        "tags": ["Tasks"],
+        "summary": "Get saved steps",
+        "description": "Steps previously saved for the task, in order. Empty array when none have been saved.",
+        "operationId": "getTaskSteps",
+        "responses": {
+          "200": {
+            "description": "The saved steps",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Steps" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Tasks"],
+        "summary": "Save steps",
+        "description": "Replaces any steps already saved for the task.",
+        "operationId": "saveTaskSteps",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StepsInput" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved steps",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Steps" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "tags": ["Tasks"],
+        "summary": "Replace steps",
+        "description": "Same as POST: replaces any steps already saved for the task.",
+        "operationId": "replaceTaskSteps",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StepsInput" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved steps",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Steps" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "tags": ["Tasks"],
+        "summary": "Clear steps",
+        "description": "Removes all saved steps for the task. Succeeds even when nothing was saved.",
+        "operationId": "deleteTaskSteps",
+        "responses": {
+          "204": { "description": "Steps cleared" },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
     "/api/load-sample-data": {
       "get": {
         "tags": ["Admin"],
@@ -334,6 +405,29 @@
           "totalTasks": { "type": "integer" }
         },
         "required": ["message", "mode", "source", "inserted", "totalTasks"]
+      },
+      "Steps": {
+        "type": "object",
+        "properties": {
+          "task_id": { "type": "integer", "examples": [1] },
+          "steps": {
+            "type": "array",
+            "items": { "type": "string" },
+            "examples": [["Step 1", "Step 2", "Step 3"]]
+          }
+        },
+        "required": ["task_id", "steps"]
+      },
+      "StepsInput": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["steps"]
       },
       "Error": {
         "type": "object",

@@ -7,6 +7,7 @@ import {
   IMPORTANCE_MIN,
   TASK_STATUSES,
   TASKS_TABLE,
+  TASK_STEPS_TABLE,
   URGENCY_BUCKETS,
   URGENCY_LOWEST,
 } from '../utils/constants.js';
@@ -292,6 +293,50 @@ export function deleteTask(taskId) {
   return withWriteLock(async () => {
     const changes = await taskRepository.deleteTask(taskId);
     return changes > 0;
+  });
+}
+
+/** Validate a `{ steps: [...] }` body and return trimmed steps. */
+function normalizeSteps(input) {
+  if (input === null || typeof input !== 'object') {
+    throw httpError(400, 'Request body must be a JSON object');
+  }
+
+  const { steps } = input;
+  if (!Array.isArray(steps) || steps.length === 0) {
+    throw httpError(400, '"steps" must be a non-empty array');
+  }
+  if (!steps.every((step) => typeof step === 'string' && step.trim())) {
+    throw httpError(400, '"steps" must all be non-empty strings');
+  }
+
+  return steps.map((step) => step.trim());
+}
+
+/** Saved steps for a task, or `null` when the task does not exist. */
+export async function getTaskSteps(taskId) {
+  const steps = await taskRepository.getTaskSteps(taskId);
+  return steps === null ? null : { task_id: taskId, steps };
+}
+
+/** Replace the saved steps for a task, or `null` when the task does not exist. */
+export function saveTaskSteps(taskId, input) {
+  const steps = normalizeSteps(input);
+
+  return withWriteLock(async () => {
+    const saved = await taskRepository.saveTaskSteps(taskId, steps);
+    return saved === null ? null : { task_id: taskId, steps: saved };
+  });
+}
+
+/** Remove all saved steps for a task. Returns false when the task does not exist. */
+export function deleteTaskSteps(taskId) {
+  return withWriteLock(async () => {
+    const task = await taskRepository.getTaskById(taskId);
+    if (!task) return false;
+
+    await run(`DELETE FROM ${TASK_STEPS_TABLE} WHERE task_id = ?`, [taskId]);
+    return true;
   });
 }
 

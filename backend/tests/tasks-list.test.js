@@ -30,6 +30,22 @@ test('GET /api/tasks/pending returns only pending tasks', async () => {
   assert.ok(res.body.every((t) => t.status === 'Pending'));
 });
 
+test('GET /api/tasks returns the documented fields', async () => {
+  const { body: tasks } = await api(srv.base, '/api/tasks');
+  const expected = [
+    'task_id',
+    'title',
+    'description',
+    'due_date',
+    'duration',
+    'importance',
+    'status',
+    'urgency',
+  ];
+
+  assert.deepEqual(Object.keys(tasks[0]).sort(), [...expected].sort());
+});
+
 test('GET /api/tasks/completed returns only completed tasks', async () => {
   await seedStatuses();
 
