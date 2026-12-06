@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Task List | Smart To-Do Assistant</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="page-width">
+      <section id="tasks-page" aria-labelledby="tasks-heading">
+        <div class="task-list-heading">
+          <h1 id="tasks-heading" tabindex="-1">Task List</h1>
+          <button class="task-action" id="refresh-tasks" type="button" disabled>Refresh</button>
+        </div>
+        <div class="status-filters" role="group" aria-label="Filter tasks by status">
+          <button type="button" data-status-filter="Pending" aria-pressed="true" aria-controls="task-list">Pending <span>(0)</span></button>
+          <button type="button" data-status-filter="In Progress" aria-pressed="true" aria-controls="task-list">In Progress <span>(0)</span></button>
+          <button type="button" data-status-filter="Completed" aria-pressed="true" aria-controls="task-list">Completed <span>(0)</span></button>
+        </div>
+        <p class="task-message" id="task-message" role="status">Loading tasks…</p>
+        <button class="task-action task-retry" id="retry-tasks" type="button" hidden>Retry</button>
+        <p class="task-message action-feedback" id="list-action-feedback" role="status"></p>
+        <div class="task-list" id="task-list" aria-busy="true"></div>
+        <noscript>Enable JavaScript to view the task list.</noscript>
+      </section>
+
+      <section id="overview-page" aria-labelledby="overview-heading" hidden>
+        <h1 id="overview-heading" tabindex="-1">Overview</h1>
+        <p class="task-message" id="overview-status" role="status"></p>
+        <div class="overview-dashboard" hidden>
+          <div class="overview-summary" role="group" aria-label="Open tasks by deadline">
+            <button class="overview-stat overview-overdue" type="button" data-deadline-range="overdue" aria-pressed="false" aria-controls="overview-summary-result">
+              <span>Overdue</span><strong data-overview-count>0</strong>
+            </button>
+            <button class="overview-stat overview-today" type="button" data-deadline-range="today" aria-pressed="false" aria-controls="overview-summary-result">
+              <span>Due Today</span><strong data-overview-count>0</strong>
+            </button>
+            <button class="overview-stat overview-week" type="button" data-deadline-range="week" aria-pressed="false" aria-controls="overview-summary-result">
+              <span>Next 7 Days</span><strong data-overview-count>0</strong>
+            </button>
+          </div>
+          <section class="overview-selection overview-summary-result" id="overview-summary-result" aria-labelledby="overview-summary-selection" hidden>
+            <h2 class="overview-selection-title" id="overview-summary-selection"></h2>
+            <div class="overview-selection-content" aria-live="polite"></div>
+          </section>
+
+          <section class="overview-panel" aria-labelledby="overview-calendar-title">
+            <div class="overview-panel-heading">
+              <h2 id="overview-calendar-title">Deadline Calendar</h2>
+              <button class="overview-button" type="button" data-no-due-date aria-pressed="false" aria-controls="overview-calendar-result">
+                No Due Date <span data-overview-count></span>
+              </button>
+            </div>
+            <div class="overview-month-controls">
+              <button class="overview-button" type="button" data-month-offset="-1" aria-label="Previous month">Prev</button>
+              <h3 id="overview-calendar-month" aria-live="polite"></h3>
+              <button class="overview-button" type="button" data-month-offset="1" aria-label="Next month">Next</button>
+            </div>
+            <div class="overview-weekdays" aria-hidden="true">
+              <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+            </div>
+            <div class="overview-calendar-grid" role="group" aria-labelledby="overview-calendar-month"></div>
+            <div class="overview-selection" id="overview-calendar-result">
+              <h3 class="overview-selection-title"></h3>
+              <div class="overview-selection-content" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <section class="overview-panel" aria-labelledby="overview-matrix-title">
+            <h2 id="overview-matrix-title">Urgency × Importance</h2>
+            <p class="overview-axis-title">Importance</p>
+            <div class="overview-matrix" role="group" aria-label="Open tasks by urgency and importance"></div>
+            <p class="overview-axis-title overview-axis-horizontal">Urgency</p>
+            <div class="overview-selection" id="overview-matrix-result" hidden>
+              <h3 class="overview-selection-title"></h3>
+              <div class="overview-selection-content" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <section class="overview-panel" aria-labelledby="overview-priority-title">
+            <div class="overview-panel-heading">
+              <h2 id="overview-priority-title">Top Tasks</h2>
+              <div class="overview-ranking-controls" role="group" aria-label="Rank top tasks by">
+                <button class="overview-button" type="button" data-ranking="urgency" aria-pressed="true" aria-controls="overview-ranking-result">Urgency</button>
+                <button class="overview-button" type="button" data-ranking="importance" aria-pressed="false" aria-controls="overview-ranking-result">Importance</button>
+              </div>
+            </div>
+            <div id="overview-ranking-result" aria-live="polite"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="new-task-page" class="subpage" aria-labelledby="new-task-heading" hidden>
+        <a class="back-link" id="cancel-new-task" href="#tasks" hidden>Cancel</a>
+        <h1 class="is-centered" id="new-task-heading" tabindex="-1">New Task</h1>
+        <p class="task-message action-feedback" id="editor-unavailable" role="status"></p>
+        <form id="new-task-form" class="editor">
+          <label for="new-title">Title <span class="required-label" aria-hidden="true">Required</span></label>
+          <input id="new-title" name="title" type="text" maxlength="160" required>
+
+          <label for="new-description">Description</label>
+          <textarea id="new-description" name="description" rows="3" maxlength="1000"></textarea>
+
+          <label for="new-due-date">Due date</label>
+          <input id="new-due-date" name="due_date" type="date">
+
+          <label for="new-duration">Estimated time (minutes)</label>
+          <input id="new-duration" name="duration" type="number" inputmode="numeric" min="1" step="1">
+
+          <label for="new-importance">Importance <span class="required-label" aria-hidden="true">Required</span></label>
+          <select id="new-importance" name="importance" required>
+            <option value="" disabled selected>Choose importance</option>
+            <option value="1">1 — Very low</option>
+            <option value="2">2 — Low</option>
+            <option value="3">3 — Medium</option>
+            <option value="4">4 — High</option>
+            <option value="5">5 — Very high</option>
+          </select>
+
+          <button class="task-action primary-action" id="create-task" type="submit">Create Task</button>
+          <p class="task-message action-feedback" id="editor-feedback" role="status"></p>
+        </form>
+      </section>
+
+      <section id="detail-page" class="subpage" aria-labelledby="detail-heading" hidden>
+        <a class="back-link detail-back-link" href="#tasks">Task List</a>
+        <h1 id="detail-heading" data-field="title" tabindex="-1">Task Details</h1>
+        <p class="task-message" id="detail-message" role="status" hidden></p>
+        <div id="detail-content" hidden>
+          <div class="detail-card">
+            <span class="task-status" data-field="status"></span>
+            <p class="task-description" data-field="description"></p>
+            <dl class="task-details">
+              <div>
+                <dt>Due date</dt>
+                <dd data-field="due"></dd>
+              </div>
+              <div>
+                <dt>Estimated time</dt>
+                <dd data-field="duration"></dd>
+              </div>
+              <div>
+                <dt>Urgency</dt>
+                <dd class="task-rating" data-field="urgency"></dd>
+              </div>
+              <div>
+                <dt>Importance</dt>
+                <dd class="task-rating" data-field="importance"></dd>
+              </div>
+            </dl>
+            <footer class="task-footer">
+              <a class="task-action edit-task-link" href="#tasks">Edit</a>
+              <button class="status-action" type="button" disabled></button>
+            </footer>
+            <p class="task-message action-feedback" id="detail-action-feedback" role="status"></p>
+          </div>
+          <div class="task-steps"></div>
+        </div>
+      </section>
+
+      <template id="task-card-template">
+        <article class="task-card">
+          <header class="task-heading">
+            <span class="urgency-dot"></span>
+            <h2 class="task-title"><a data-field="title" href="#tasks"></a></h2>
+            <button class="status-action quick-status-action" type="button" disabled></button>
+            <button class="task-toggle" type="button" aria-expanded="false"></button>
+          </header>
+          <div class="task-body" inert>
+            <div class="task-body-clip">
+              <div class="task-body-content">
+                <div class="task-overview">
+                  <span class="task-status" data-field="status"></span>
+                  <p class="task-description" data-field="description"></p>
+                </div>
+                <dl class="task-details">
+                  <div>
+                    <dt>Due date</dt>
+                    <dd data-field="due"></dd>
+                  </div>
+                  <div>
+                    <dt>Estimated time</dt>
+                    <dd data-field="duration"></dd>
+                  </div>
+                  <div>
+                    <dt>Urgency</dt>
+                    <dd class="task-rating" data-field="urgency"></dd>
+                  </div>
+                  <div>
+                    <dt>Importance</dt>
+                    <dd class="task-rating" data-field="importance"></dd>
+                  </div>
+                </dl>
+                <div class="task-steps"></div>
+                <footer class="task-footer">
+                  <a class="task-action edit-task-link" href="#tasks">Edit</a>
+                  <button class="status-action" type="button" disabled></button>
+                </footer>
+              </div>
+            </div>
+          </div>
+        </article>
+      </template>
+      <template id="task-steps-template">
+        <section class="steps-card" aria-busy="false">
+          <h3>Suggested Steps</h3>
+          <ol hidden></ol>
+          <p class="task-message" role="status"></p>
+          <div class="steps-actions">
+            <button class="task-action primary-action generate-steps" type="button">Generate Steps</button>
+            <button class="task-action save-steps" type="button" hidden disabled>Save Steps</button>
+          </div>
+        </section>
+      </template>
+    </main>
+    <dialog class="delete-dialog" id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
+      <form method="dialog">
+        <h2 id="delete-heading">Delete this task?</h2>
+        <p id="delete-description"></p>
+        <div class="dialog-actions">
+          <button class="task-action" value="cancel" autofocus>Cancel</button>
+          <button class="task-action danger-action" value="delete">Delete Task</button>
+        </div>
+      </form>
+    </dialog>
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <div class="page-width bottom-nav-links">
+        <a href="#overview" aria-label="Overview" title="Overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 4v17h18"/>
+            <rect x="6.25" y="12.5" width="3" height="5.25" rx=".55"/>
+            <rect x="11.5" y="5.25" width="3" height="12.5" rx=".55"/>
+            <rect x="16.75" y="9" width="3" height="8.75" rx=".55"/>
+          </svg>
+        </a>
+        <a href="#new-task" class="new-task-link" aria-label="New Task" title="New Task">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 3.7v16.6M3.7 12h16.6"/>
+          </svg>
+        </a>
+        <a href="#tasks" aria-label="Task List" title="Task List" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m2 5.5 2 2 3.5-4M11 5.5h11M11 12h11M11 18.5h11"/>
+            <rect x="2.4" y="10.35" width="3.3" height="3.3" rx=".55"/>
+            <rect x="2.4" y="16.85" width="3.3" height="3.3" rx=".55"/>
+          </svg>
+        </a>
+      </div>
+    </nav>
+    <script src="taskApi.js" defer></script>
+    <script src="overview.js" defer></script>
+    <script src="app.js" defer></script>
+  </body>
+</html>

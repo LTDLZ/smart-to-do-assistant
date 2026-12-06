@@ -24,6 +24,56 @@ An ITEC 4020 group project that helps users decide what to work on next and turn
 
 We will create sample task records and a labelled test set. We will use Precision@k to evaluate priority recommendations, score task breakdowns with a separate rubric, and measure AI response latency and API cost.
 
+## REST API
+
+The backend is a Node.js and Express API backed by SQLite, served on
+`http://localhost:3000`. Setup and run instructions are in `backend/README.md`.
+
+| Method | Path | Description |
+| --- | --- | --- |
+| GET | `/api/health` | Health check |
+| GET | `/api/tasks` | List all tasks, most urgent first |
+| GET | `/api/tasks/pending` | Pending tasks only |
+| GET | `/api/tasks/in-progress` | In-progress tasks only |
+| GET | `/api/tasks/completed` | Completed tasks only |
+| POST | `/api/tasks` | Create a task |
+| GET | `/api/tasks/:id` | Get one task |
+| PUT | `/api/tasks/:id` | Replace a task |
+| PATCH | `/api/tasks/:id` | Update selected fields |
+| DELETE | `/api/tasks/:id` | Delete a task |
+| POST | `/api/tasks/:id/breakdown` | AI-generated steps for a task |
+| GET | `/api/tasks/:id/steps` | Saved steps for a task |
+| POST | `/api/tasks/:id/steps` | Save steps (replaces existing) |
+| PUT | `/api/tasks/:id/steps` | Save steps (replaces existing) |
+| DELETE | `/api/tasks/:id/steps` | Clear saved steps |
+| GET | `/api/load-sample-data` | Load the sample dataset |
+
+Notes:
+
+- **Urgency** is calculated from the due date on every request (1 = not urgent, 5 = overdue or due today), so the list comes back in priority order without storing a score.
+- Tasks can be listed all at once, or filtered by status via `/api/tasks/pending`, `/api/tasks/in-progress` and `/api/tasks/completed`.
+- Interactive API docs: open `http://localhost:3000/api/docs`. The raw OpenAPI 3.1 spec is at `http://localhost:3000/api/openapi.json`.
+- Errors return JSON in the form `{ "error": "..." }`.
+
+```bash
+curl.exe "http://localhost:3000/api/tasks"
+curl.exe "http://localhost:3000/api/tasks/completed"
+curl.exe -X POST "http://localhost:3000/api/tasks" -H "Content-Type: application/json" -d "{\"title\":\"Write the report\",\"due_date\":\"2026-12-10\",\"importance\":4}"
+```
+
+A task has `task_id`, `title`, `description`, `due_date`, `duration`, `importance` (1-5), `status`, and the computed `urgency`.
+
+## Deployment
+
+The plan is a single AWS EC2 instance running the API with Node. Deploy the whole
+repo — both `backend/` and `database/`. The API reads its schema from
+`database/schema.sql` at the repo root, so shipping only `backend/` will not
+start. Because the app serves its own API docs, once it is up the whole team can
+browse and try the API at `http://<host>:3000/api/docs` with nothing to install.
+
+Step-by-step EC2 instructions are in
+[`backend/README.md`](backend/README.md#deploying-to-aws-ec2).
+
 ## Team branches
 
 | Team member | Working branch |

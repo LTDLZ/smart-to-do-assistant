@@ -1,0 +1,4 @@
+{
+  "//": "Scopes CommonJS to this folder so the database layer can use require() while the Express app stays ESM.",
+  "type": "commonjs"
+}
